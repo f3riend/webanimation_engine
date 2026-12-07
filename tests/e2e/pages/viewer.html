@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  E2E test page (served by the Vite dev server). Same geometry as the legacy harness:
+  viewport 1280x720, 5000 px of content.
+  ?record=box|fox|obj       load fixtures/points.new.json[record]
+  &convert=1                mount without keyframes (used to read mesh keys for the converter)
+  &mode=editor              editor mode
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>viewer test page</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+      }
+      main {
+        height: 5000px;
+        background: repeating-linear-gradient(#fff 0 499px, #eee 499px 500px);
+      }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <script type="module" src="./viewer.ts"></script>
+  </body>
+</html>
