@@ -2,6 +2,7 @@
  * Per-element editor logic: modes, box drag/resize, keyframe capture and every inspector action.
  * UI components only call methods on this class.
  */
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import type { Instance } from "../instance";
 import type { MeshEntry } from "../runtime/meshRegistry";
@@ -29,6 +30,8 @@ export class EditorController {
     readonly store: EditorStore,
   ) {
     const signal = this.abort.signal;
+    if (!instance.scene3d.orbit)
+      instance.useOrbit(new OrbitControls(instance.scene3d.camera, instance.scene3d.canvas));
     instance.setControlMode("layout");
     this.chrome = new BoxChrome(instance.box.root, instance.t);
     const host = instance.box.host;
@@ -120,7 +123,7 @@ export class EditorController {
     const s3 = inst.scene3d;
     const tc = new TransformControls(s3.camera, s3.canvas);
     tc.addEventListener("dragging-changed", (e) => {
-      s3.orbit.enabled = !(e as unknown as { value: boolean }).value;
+      if (s3.orbit) s3.orbit.enabled = !(e as unknown as { value: boolean }).value;
     });
     tc.addEventListener("change", () => inst.requestRender());
     tc.addEventListener("objectChange", () => this.store.notify());

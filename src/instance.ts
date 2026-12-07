@@ -3,6 +3,7 @@
  * all of them in destroy(). The editor drives it through the methods marked "editor API".
  */
 import { Box3, Vector3, type DataTexture, type Object3D } from "three";
+import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Box } from "./box/box";
 import { createTranslator, type Locale, type Translate } from "./i18n";
 import { createLogger, type Logger } from "./log";
@@ -181,7 +182,6 @@ export class Instance implements InteractionHost {
       },
       { signal },
     );
-    this.scene3d.orbit.addEventListener("change", this.onOrbitChange);
     this.observer =
       typeof IntersectionObserver === "undefined"
         ? null
@@ -307,7 +307,7 @@ export class Instance implements InteractionHost {
     this.binding?.destroy();
     this.binding = null;
     this.observer?.disconnect();
-    this.scene3d.orbit.removeEventListener("change", this.onOrbitChange);
+    this.scene3d.orbit?.removeEventListener("change", this.onOrbitChange);
     this.disposeModel();
     this.lighting.dispose();
     this.envTexture?.dispose();
@@ -469,7 +469,7 @@ export class Instance implements InteractionHost {
         continuous = true;
       }
       const orbit = this.scene3d.orbit;
-      if (orbit.enabled && orbit.update(dt)) {
+      if (orbit?.enabled && orbit.update(dt)) {
         this.dirty = true;
         continuous = true;
       }
@@ -499,8 +499,10 @@ export class Instance implements InteractionHost {
   private applyControlRules(): void {
     const orbit = this.scene3d.orbit;
     const scene = this.controlMode === "scene";
-    orbit.enabled = scene;
-    orbit.enablePan = scene;
+    if (orbit) {
+      orbit.enabled = scene;
+      orbit.enablePan = scene;
+    }
     this.scene3d.setExact(scene);
     const c = this.scene3d.canvas;
     c.style.touchAction = this.controlMode === "viewer" ? "pan-y" : "none";
@@ -508,6 +510,13 @@ export class Instance implements InteractionHost {
   }
 
   // ------------------------------------------------------------------ editor API
+
+  /** Editor: install OrbitControls (kept out of the viewer bundle). */
+  useOrbit(orbit: OrbitControls): void {
+    this.scene3d.attachOrbit(orbit);
+    orbit.addEventListener("change", this.onOrbitChange);
+    this.applyControlRules();
+  }
 
   on(event: InstanceEvent, fn: () => void): () => void {
     let set = this.listeners.get(event);
@@ -677,7 +686,10 @@ export class Instance implements InteractionHost {
       modelRotationY: this.model?.rotation.y ?? 0,
       lighting: this.lighting.preset,
       animation: d?.hasClips ? { ...d.state, enabled: kfAnim?.enabled ?? false } : null,
-      orbit: { enabled: this.scene3d.orbit.enabled, enablePan: this.scene3d.orbit.enablePan },
+      orbit: {
+        enabled: this.scene3d.orbit?.enabled ?? false,
+        enablePan: this.scene3d.orbit?.enablePan ?? false,
+      },
       canvas: { width: this.scene3d.canvas.width, height: this.scene3d.canvas.height },
       controlMode: this.controlMode,
       renders: this.renders,

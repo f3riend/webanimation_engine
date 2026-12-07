@@ -17,13 +17,14 @@ import {
   WebGLRenderer,
   type Texture,
 } from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 export class Scene3D {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(45, 1, 0.1, 5000);
-  readonly orbit: OrbitControls;
+  /** created by the editor only (the viewer never orbits, see docs/CHANGES.md #7) */
+  orbit: OrbitControls | null = null;
   readonly target = new Vector3();
   private capW = 0;
   private capH = 0;
@@ -44,11 +45,14 @@ export class Scene3D {
     r.autoClear = true;
     parent.appendChild(r.domElement);
     this.camera.position.set(0, 0, 5);
-    this.orbit = new OrbitControls(this.camera, r.domElement);
-    this.orbit.enabled = false;
-    this.orbit.enableDamping = true;
-    this.orbit.dampingFactor = 0.05;
-    this.orbit.target = this.target;
+  }
+
+  attachOrbit(orbit: OrbitControls): void {
+    orbit.enabled = false;
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.05;
+    orbit.target = this.target;
+    this.orbit = orbit;
   }
 
   get canvas(): HTMLCanvasElement {
@@ -116,7 +120,7 @@ export class Scene3D {
   }
 
   dispose(): void {
-    this.orbit.dispose();
+    this.orbit?.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

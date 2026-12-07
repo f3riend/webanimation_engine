@@ -19,7 +19,6 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
-import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 
 export type ProgressFn = (fraction: number | null) => void;
 
@@ -149,6 +148,7 @@ async function loadObj(url: string, onProgress: ProgressFn): Promise<LoadedModel
     return m;
   };
 
+  const { OBJLoader } = await import("three/addons/loaders/OBJLoader.js");
   const root = new OBJLoader().parse(text);
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return;
