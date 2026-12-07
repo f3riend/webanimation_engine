@@ -99,6 +99,8 @@ export interface InspectSnapshot {
   canvas: { width: number; height: number };
   controlMode: ControlMode;
   renders: number;
+  keyframes: number[];
+  rotateEnabled: boolean;
 }
 
 const maxScroll = (): number => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
@@ -348,7 +350,8 @@ export class Instance implements InteractionHost {
     const kfs = this.record.scene.keyframes;
     this.timeline = reg ? compileTimeline(kfs, reg.keys, reg.base) : null;
     this.sample = new Float64Array(this.timeline?.stride ?? 0);
-    if (kfs.length > 0 && !this.binding) {
+    const created = kfs.length > 0 && !this.binding;
+    if (created) {
       this.binding = createScrollBinding({
         scrub: this.options.scrub ?? DEFAULT_SCRUB,
         onUpdate: (p) => {
@@ -360,8 +363,11 @@ export class Instance implements InteractionHost {
       this.binding.destroy();
       this.binding = null;
     }
-    this.progress = this.binding ? this.binding.progress : progressFromScroll(window.scrollY, maxScroll());
-    this.binding?.snap();
+    // keep the current (smoothed) playhead when only the keyframes changed, so an edit never moves
+    // what is on screen; a new binding starts at the live scroll position
+    if (created) this.binding?.snap();
+    if (!this.binding) this.progress = progressFromScroll(window.scrollY, maxScroll());
+    else if (created) this.progress = this.binding.progress;
     this.applyState();
   }
 
@@ -527,8 +533,8 @@ export class Instance implements InteractionHost {
     return maxScroll();
   }
 
-  /** Current live state as a keyframe at the current scroll position. */
-  capture(progress = this.scrollProgress): Keyframe {
+  /** Current live state as a keyframe at the displayed position (the smoothed playhead). */
+  capture(progress = this.binding ? this.progress : this.scrollProgress): Keyframe {
     const cam = this.scene3d.camera;
     const tgt = this.scene3d.target;
     const meshes: Record<string, MeshState> = {};
@@ -565,6 +571,12 @@ export class Instance implements InteractionHost {
       lighting: this.lighting.preset ?? "studio",
       animation: anim,
     };
+  }
+
+  /** Animation setting of the active segment (null when the model has no clips or no keyframes). */
+  currentAnimation(): AnimationSetting | null {
+    if (!this.director?.hasClips || !this.timeline) return null;
+    return resolveAnimation(this.timeline.keyframes, this.seg) ?? null;
   }
 
   setScene(scene: SceneDocument): void {
@@ -669,6 +681,8 @@ export class Instance implements InteractionHost {
       canvas: { width: this.scene3d.canvas.width, height: this.scene3d.canvas.height },
       controlMode: this.controlMode,
       renders: this.renders,
+      keyframes: this.record.scene.keyframes.map((k) => k.progress),
+      rotateEnabled: this.rotateEnabled,
     };
   }
 }
