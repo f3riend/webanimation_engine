@@ -89,7 +89,10 @@ export interface InspectSnapshot {
     colorLinear: [number, number, number];
     link: string;
     newTab: boolean;
+    /** projected centre in box-local CSS px */
+    screen: [number, number];
   }>;
+  modelRotationY: number;
   lighting: LightingPresetName | null;
   animation: { index: number; playing: boolean; timeScale: number; loop: boolean; enabled: boolean } | null;
   orbit: { enabled: boolean; enablePan: boolean };
@@ -649,8 +652,17 @@ export class Instance implements InteractionHost {
           colorLinear: c ? [c.r, c.g, c.b] : [1, 1, 1],
           link: ud.link ?? "",
           newTab: ud.newTab === true,
+          screen: ((): [number, number] => {
+            const v = new Vector3();
+            e.mesh.geometry.computeBoundingBox();
+            e.mesh.geometry.boundingBox?.getCenter(v);
+            e.mesh.localToWorld(v).project(cam);
+            const { width, height } = this.scene3d.size;
+            return [((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height];
+          })(),
         };
       }),
+      modelRotationY: this.model?.rotation.y ?? 0,
       lighting: this.lighting.preset,
       animation: d?.hasClips ? { ...d.state, enabled: kfAnim?.enabled ?? false } : null,
       orbit: { enabled: this.scene3d.orbit.enabled, enablePan: this.scene3d.orbit.enablePan },

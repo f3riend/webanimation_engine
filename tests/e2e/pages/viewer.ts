@@ -32,6 +32,16 @@ async function start(): Promise<AllInOne3D[]> {
   }
   const res = await fetch("/fixtures/points.new.json");
   const all = (await res.json()) as Record<string, ElementRecord>;
+  const multi = params.get("records");
+  if (multi) {
+    return Promise.all(
+      multi.split(",").map((name) => {
+        const r = all[name];
+        if (!r) throw new Error(`no record ${name}`);
+        return mount({ id: r.id, storage: new JsonAdapter(toWire(r)), mode: "viewer" });
+      }),
+    );
+  }
   const rec = all[record];
   if (!rec) throw new Error(`no record ${record}`);
   if (mode === "editor") {
