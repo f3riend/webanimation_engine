@@ -132,6 +132,11 @@ npm run build:demo   # static demo in dist-demo/
 The demo stores elements in localStorage. Use `?mode=viewer` to see what visitors get and "Demoyu sıfırla" to
 reset it.
 
+### Performance
+
+`LEGACY_ASSETS_DIR=/path/to/models npm run perf` compares script time per scroll frame and idle CPU with the legacy
+script (results: [`docs/performance.md`](docs/performance.md)).
+
 ### Legacy baseline
 
 `npm run legacy:baseline` runs the untouched legacy script in a backend-free harness (`legacy/harness`) and records

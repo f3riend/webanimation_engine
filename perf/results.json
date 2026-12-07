@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-07T17:40:24.627Z",
+  "results": [
+    {
+      "model": "Fox (1 mesh, skinned, 3 clips)",
+      "legacy": {
+        "frames": 285,
+        "scriptMsPerFrame": 19.64202807017544,
+        "taskMsPerFrame": 20.773242105263158,
+        "idleScriptMsPerSecond": 23.969666666666594,
+        "idleTaskMsPerSecond": 37.526999999999866,
+        "heapMB": 8.845316
+      },
+      "rewrite": {
+        "frames": 295,
+        "scriptMsPerFrame": 13.378745762711864,
+        "taskMsPerFrame": 14.076230508474577,
+        "idleScriptMsPerSecond": 20.320333333333274,
+        "idleTaskMsPerSecond": 36.89700000000003,
+        "heapMB": 8.9474
+      }
+    },
+    {
+      "model": "two-boxes OBJ (2 meshes, no clips)",
+      "legacy": {
+        "frames": 273,
+        "scriptMsPerFrame": 32.120769230769234,
+        "taskMsPerFrame": 33.406124542124545,
+        "idleScriptMsPerSecond": 16.272000000000137,
+        "idleTaskMsPerSecond": 36.55533333333357,
+        "heapMB": 7.722392
+      },
+      "rewrite": {
+        "frames": 354,
+        "scriptMsPerFrame": 10.561805084745762,
+        "taskMsPerFrame": 11.175579096045198,
+        "idleScriptMsPerSecond": 2.6763333333333548,
+        "idleTaskMsPerSecond": 24.631333333333373,
+        "heapMB": 7.295672
+      }
+    },
+    {
+      "model": "ultimate_monsters_pack (266 meshes, skinned)",
+      "legacy": {
+        "frames": 243,
+        "scriptMsPerFrame": 380.4340329218107,
+        "taskMsPerFrame": 383.8165720164609,
+        "idleScriptMsPerSecond": 137.32200000000225,
+        "idleTaskMsPerSecond": 141.53066666666803,
+        "heapMB": 26.348964
+      },
+      "rewrite": {
+        "frames": 244,
+        "scriptMsPerFrame": 180.46565163934426,
+        "taskMsPerFrame": 182.0116680327869,
+        "idleScriptMsPerSecond": 24.14633333333427,
+        "idleTaskMsPerSecond": 26.441333333333244,
+        "heapMB": 14.683056
+      }
+    }
+  ]
+}
