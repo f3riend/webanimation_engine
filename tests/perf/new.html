@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Performance page for the production build (dist/allinone3d.js). Same geometry as the legacy harness. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>perf (new)</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        margin: 0;
+      }
+      main {
+        height: 5000px;
+      }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <script type="module">
+      import { mount, JsonAdapter } from "/dist/allinone3d.js";
+      const params = new URLSearchParams(location.search);
+      const model = params.get("model");
+      const hdri = "/test-assets/hdri/studio_small_09_1k.hdr";
+      const scene = sessionStorage.getItem("s3d-new-perf-scene");
+      const row = scene
+        ? {
+            bls_id: "perf",
+            site_no: "1",
+            baslik: "",
+            selected: "1",
+            points: scene,
+            path: model,
+            hdriPath: hdri,
+          }
+        : {};
+      window.__perf = mount({ id: "perf", model, hdri, storage: new JsonAdapter(row) }).then(async (h) => {
+        await h.ready;
+        window.__handle = h;
+        return true;
+      });
+    </script>
+  </body>
+</html>

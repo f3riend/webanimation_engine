@@ -35,7 +35,7 @@ export default tseslint.config(
   },
   {
     // tests drive the untyped legacy module through page.evaluate
-    files: ["tests/legacy/**", "tests/e2e/**"],
+    files: ["tests/legacy/**", "tests/e2e/**", "tests/perf/**"],
     rules: {
       "@typescript-eslint/restrict-plus-operands": "off",
       "@typescript-eslint/no-unnecessary-condition": "off",

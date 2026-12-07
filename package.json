@@ -22,7 +22,8 @@
     "legacy:baseline": "npm run legacy:harness && playwright test --config playwright.legacy.config.ts --project=baseline",
     "fixtures:convert": "node --experimental-strip-types tools/legacy-to-new.ts",
     "build:demo": "vite build --mode demo",
-    "preview:demo": "vite preview --mode demo --outDir dist-demo"
+    "preview:demo": "vite preview --mode demo --outDir dist-demo",
+    "perf": "npm run build && playwright test --config playwright.perf.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

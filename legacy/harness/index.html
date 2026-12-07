@@ -12,6 +12,7 @@
 
   Query parameters:
     ?record=box|fox|obj   load that record from /fixtures/points.legacy.json
+    ?model=<url>          performance runs: any model, points from sessionStorage "s3d-perf-points"
     &empty=1              seed an empty record instead (used to generate fixtures)
 -->
 <html lang="en">
@@ -43,13 +44,21 @@
         };
         var params = new URLSearchParams(location.search);
         var name = params.get("record");
+        // performance runs: ?model=<absolute url> (points seeded into sessionStorage by the perf test)
+        if (params.get("model")) {
+          name = "perf";
+          RECORDS.perf = { id: "s3d-perf", path: params.get("model") };
+        }
         var rec = RECORDS[name];
         if (!rec) {
           window.__S3D_CONFIG = { elements: [] };
           return;
         }
         var data;
-        if (params.get("empty") === "1") {
+        var perfPoints = name === "perf" ? sessionStorage.getItem("s3d-perf-points") : null;
+        if (name === "perf" && perfPoints) {
+          data = { bls_id: rec.id, site_no: "1", baslik: null, selected: true, points: JSON.parse(perfPoints), path: rec.path, hdriPath: HDRI };
+        } else if (name === "perf" || params.get("empty") === "1") {
           data = {
             bls_id: rec.id,
             site_no: "1",

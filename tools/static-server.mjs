@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const port = Number(process.env.PORT ?? 4173);
+// optional read-only mount for large local models (performance runs): /local-assets/* -> LEGACY_ASSETS_DIR/*
+const localAssets = process.env.LEGACY_ASSETS_DIR ? resolve(process.env.LEGACY_ASSETS_DIR) : null;
 
 const types = {
   ".html": "text/html; charset=utf-8",
@@ -28,9 +30,15 @@ const types = {
 
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
-  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
-  const file = join(root, rel);
-  if (file !== root && !file.startsWith(root + sep)) {
+  let base = root;
+  let pathname = decodeURIComponent(url.pathname);
+  if (localAssets && pathname.startsWith("/local-assets/")) {
+    base = localAssets;
+    pathname = pathname.slice("/local-assets".length);
+  }
+  const rel = normalize(pathname).replace(/^([/\\])+/, "");
+  const file = join(base, rel);
+  if (file !== base && !file.startsWith(base + sep)) {
     res.writeHead(403).end();
     return;
   }
