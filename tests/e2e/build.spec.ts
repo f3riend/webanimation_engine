@@ -21,5 +21,5 @@ test("ESM build: the editor chunk loads on demand", async ({ page }) => {
     () => (window as unknown as { __result: Promise<{ mode: string; editor: boolean }> }).__result,
   );
   expect(r).toEqual({ mode: "layout", editor: true });
-  expect(requested.some((u) => /\/dist\/chunks\/editor-[\w-]+\.js$/.test(u))).toBe(true);
+  expect(requested.some((u) => /\/dist\/chunks\/editor-[\w-]+\.js(\?.*)?$/.test(u))).toBe(true);
 });

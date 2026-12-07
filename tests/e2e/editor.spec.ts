@@ -78,12 +78,27 @@ test("double-click toggles scene mode; leaving it saves a keyframe", async ({ pa
 
   // orbit the camera in scene mode; the box must not move
   await drag(page, { x: c.x - 60, y: c.y + 40 }, 120, 0);
-  // let orbit damping come to rest
-  await page.waitForTimeout(2500);
-  const orbited = await inspect(page);
+  // let orbit damping come to rest (damping decays per frame, so wait for stillness, not a fixed time)
+  let orbited = await inspect(page);
+  for (let i = 0; i < 100; i++) {
+    await page.waitForTimeout(250);
+    const next = await inspect(page);
+    const moved = next.camera.position.some((v, k) => Math.abs(v - orbited.camera.position[k]!) > 1e-5);
+    orbited = next;
+    if (!moved) break;
+  }
   expect(orbited.camera.position).not.toEqual(before.camera.position);
   expect(orbited.box.x).toBe(before.box.x);
 
+  // record any "saved" toast (it auto-dismisses, so a late visibility check could miss it under load)
+  await page.evaluate(() => {
+    const root = document.querySelector("[data-s3d-editor]")!.shadowRoot!;
+    const w = window as unknown as { __toastSeen: boolean };
+    w.__toastSeen = false;
+    new MutationObserver(() => {
+      if (root.textContent?.includes("Kaydedildi")) w.__toastSeen = true;
+    }).observe(root, { subtree: true, childList: true, characterData: true });
+  });
   await page.mouse.dblclick(c.x, c.y);
   await expect(page.getByTestId("mode")).toHaveText("Yerleşim");
   const after = await inspect(page);
@@ -93,7 +108,18 @@ test("double-click toggles scene mode; leaving it saves a keyframe", async ({ pa
   // the saved keyframe holds the orbited camera
   for (let i = 0; i < 3; i++) expect(after.camera.position[i]).toBeCloseTo(orbited.camera.position[i]!, 3);
   expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
-  await expect(page.getByText("Kaydedildi").first()).toBeVisible();
+  // debounced save reached storage, and the user was told
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const raw = localStorage.getItem("e2e:s3d-box");
+        return raw ? (JSON.parse(JSON.parse(raw).points) as { keyframes: unknown[] }).keyframes.length : -1;
+      }),
+    )
+    .toBe(after.keyframes.length);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __toastSeen: boolean }).__toastSeen))
+    .toBe(true);
 });
 
 test("toolbar: add, remove, clear with the custom confirm dialog", async ({ page }) => {

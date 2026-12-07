@@ -101,6 +101,22 @@ test("every instance animates and idle pages do not render", async ({ page }) =>
   expect((await inspect(page, 1)).renders).toBe(r0);
 });
 
+test("a restored scroll position is applied immediately, without animating from the top", async ({
+  page,
+}) => {
+  await openViewer(page, "record=box");
+  await scrollAndSettle(page, 2500);
+  const expected = await inspect(page);
+  await page.reload();
+  await page.waitForFunction(() => window.__s3dNew?.handles.length);
+  await page.evaluate(() => window.__s3dNew!.ready);
+  // first frames after load: already at the restored position (no sweep from 0)
+  const s = await inspect(page);
+  expect(await page.evaluate(() => scrollY)).toBe(2500);
+  expect(s.progress).toBeCloseTo(expected.progress, 4);
+  expect(s.box.y).toBeCloseTo(expected.box.y, 1);
+});
+
 test("destroy removes the box and stops reacting to scroll", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
