@@ -30,6 +30,14 @@ export interface CompiledTimeline {
   readonly values: Float64Array;
 }
 
+/**
+ * Box channels ease with power1.out inside each segment: the legacy box tweens never set an ease, so
+ * GSAP's default (power1.out) applied, while the 3D values were lerped linearly in onUpdate. Measured in
+ * the baseline (e.g. local t 0.3287 → box at 0.549 = 1-(1-t)²). Kept for visual equivalence.
+ */
+export const easeBox = (t: number): number => 1 - (1 - t) * (1 - t);
+export const BOX_CHANNELS = 6;
+
 export const meshOffset = (meshIndex: number): number => BASE_STRIDE + meshIndex * MESH_STRIDE;
 
 /**
@@ -97,7 +105,12 @@ export function sampleInto(
   }
   const b = a + stride;
   const t = seg.t;
-  for (let i = 0; i < stride; i++) {
+  const te = easeBox(t);
+  for (let i = 0; i < BOX_CHANNELS; i++) {
+    const va = values[a + i] as number;
+    out[i] = va + ((values[b + i] as number) - va) * te;
+  }
+  for (let i = BOX_CHANNELS; i < stride; i++) {
     const va = values[a + i] as number;
     out[i] = va + ((values[b + i] as number) - va) * t;
   }

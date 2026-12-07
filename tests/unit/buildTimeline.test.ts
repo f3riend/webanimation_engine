@@ -28,7 +28,8 @@ describe("compileTimeline / sampleInto", () => {
 
   it("sorts keyframes and samples linearly", () => {
     expect(sampleInto(tl, 0.5, seg, out)).toBe(true);
-    expect([...out.slice(BOX, BOX + 6)]).toEqual([50, 25, 200, 200, 0.5, 45]);
+    // box channels ease with power1.out (legacy GSAP default): t=0.5 → 0.75
+    expect([...out.slice(BOX, BOX + 6)]).toEqual([75, 37.5, 250, 200, 0.25, 67.5]);
     expect([...out.slice(CAMERA_TARGET, CAMERA_TARGET + 3)]).toEqual([1, 2, 3]);
     expect(out[meshOffset(0) + M_POSITION]).toBe(1);
   });
