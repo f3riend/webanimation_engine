@@ -2,11 +2,21 @@
  * Demo app: several elements on one page, stored in localStorage. Editor by default, `?mode=viewer` shows
  * what visitors see. On the first visit the elements are seeded from the converted test fixture.
  */
-import { LocalStorageAdapter, mount, type AllInOne3D, type ElementRecord } from "../src/index";
+import {
+  HttpAdapter,
+  LocalStorageAdapter,
+  mount,
+  type AllInOne3D,
+  type ElementRecord,
+  type StorageAdapter,
+} from "../src/index";
 
 const params = new URLSearchParams(location.search);
 const mode = params.get("mode") === "viewer" ? "viewer" : "editor";
-const storage = new LocalStorageAdapter("allinone3d-demo:");
+const endpoint = import.meta.env.VITE_S3D_ENDPOINT;
+const storage: StorageAdapter = endpoint
+  ? new HttpAdapter(endpoint)
+  : new LocalStorageAdapter("allinone3d-demo:");
 const LIST_KEY = "allinone3d-demo:elements";
 const base = import.meta.env.BASE_URL;
 const asset = (p: string) => `${base}test-assets/${p}`;

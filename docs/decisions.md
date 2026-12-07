@@ -84,6 +84,12 @@ keyframe-local `t`, and the scrub smoothing acts on the playhead.
   reallocations during scroll. `renderer.setSize` runs only when the box grows beyond the buffer (editor resize,
   window DPR change).
 
+## No ResizeObserver
+
+The box size is always set by the runtime (timeline or editor), never by page CSS, so its size changes are known
+where they happen (`Instance.applyBox` → `Scene3D.setSize`, a no-op when nothing changed). A ResizeObserver would
+only report changes we made ourselves. Window resizes only re-check the device pixel ratio.
+
 ## Colour management (r135 → r187)
 
 The legacy renderer had no colour management. Hex colours (materials, lights) were used as **linear** values, and
