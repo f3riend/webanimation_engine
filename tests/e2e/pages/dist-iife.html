@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Smoke test for the classic <script> build (dist/allinone3d.iife.js). Requires `npm run build`. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>IIFE build</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        margin: 0;
+      }
+      main {
+        height: 3000px;
+      }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <script src="/dist/allinone3d.iife.js"></script>
+    <script>
+      window.__result = (async () => {
+        const out = {};
+        try {
+          await AllInOne3D.mount({ id: "x", mode: "editor", storage: new AllInOne3D.JsonAdapter({}) });
+          out.editor = "mounted";
+        } catch (e) {
+          out.editor = String(e.message);
+        }
+        const v = await AllInOne3D.mount({
+          id: "v",
+          mode: "viewer",
+          model: "/test-assets/models/fox/Fox.glb",
+          hdri: "/test-assets/hdri/studio_small_09_1k.hdr",
+          storage: new AllInOne3D.JsonAdapter({}),
+        });
+        await v.ready;
+        out.meshes = v.inspect().meshes.length;
+        return out;
+      })();
+    </script>
+  </body>
+</html>

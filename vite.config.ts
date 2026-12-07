@@ -1,6 +1,17 @@
 import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "node:path";
-import { defineConfig } from "vite";
+import { cpSync } from "node:fs";
+import { defineConfig, type Plugin } from "vite";
+
+/** Demo build: ship the small licensed test assets and the converted fixture next to the page. */
+const copyDemoData = (): Plugin => ({
+  name: "copy-demo-data",
+  apply: "build",
+  closeBundle() {
+    cpSync("test-assets", "dist-demo/test-assets", { recursive: true });
+    cpSync("fixtures/points.new.json", "dist-demo/fixtures/points.new.json");
+  },
+});
 
 /**
  * Modes:
@@ -20,6 +31,8 @@ export default defineConfig(({ command, mode }) => {
   if (command === "serve" || mode === "demo") {
     return {
       ...base,
+      base: mode === "demo" ? "./" : "/",
+      plugins: [...base.plugins, ...(mode === "demo" ? [copyDemoData()] : [])],
       build: {
         outDir: "dist-demo",
         rolldownOptions: { input: { index: resolve(import.meta.dirname, "index.html") } },
@@ -32,6 +45,7 @@ export default defineConfig(({ command, mode }) => {
       outDir: "dist",
       emptyOutDir: !iife,
       sourcemap: true,
+      minify: true,
       target: "es2022",
       lib: {
         entry: resolve(import.meta.dirname, "src/index.ts"),
@@ -39,7 +53,9 @@ export default defineConfig(({ command, mode }) => {
         formats: iife ? ["iife"] : ["es"],
         fileName: (format) => (format === "iife" ? "allinone3d.iife.js" : "allinone3d.js"),
       },
-      rolldownOptions: { output: { codeSplitting: !iife } },
+      rolldownOptions: {
+        output: { codeSplitting: !iife, minify: true, chunkFileNames: "chunks/[name]-[hash].js" },
+      },
     },
   };
 });

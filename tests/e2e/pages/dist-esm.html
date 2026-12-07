@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Smoke test for the ES module build (dist/allinone3d.js + lazy editor chunk). Requires `npm run build`. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>ESM build</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        margin: 0;
+      }
+      main {
+        height: 3000px;
+      }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <script type="module">
+      import { mount, JsonAdapter } from "/dist/allinone3d.js";
+      window.__result = (async () => {
+        const el = await mount({
+          id: "e",
+          mode: "editor",
+          model: "/test-assets/models/fox/Fox.glb",
+          storage: new JsonAdapter({}),
+        });
+        await el.ready;
+        return { mode: el.inspect().controlMode, editor: !!document.querySelector("[data-s3d-editor]") };
+      })();
+    </script>
+  </body>
+</html>
