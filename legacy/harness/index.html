@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!--
+  Test harness for the legacy module (legacy/main3.js). Not part of any build.
+  Same DOM as legacy/index.html. Differences:
+    - libraries come from node_modules (same versions; GSAP 3.13.0 instead of the
+      vendored 3.12.7, because 3.13 is the first public npm release with ScrollSmoother)
+    - the unused tweakpane tag is dropped
+    - style.css / draggable.css are missing from the source, so a single harness rule
+      gives the page a fixed scroll height (otherwise the page cannot scroll at all)
+    - an inline script seeds localStorage (the legacy LocalStorageAdapter) and sets
+      window.__S3D_CONFIG before the module runs
+
+  Query parameters:
+    ?record=box|fox|obj   load that record from /fixtures/points.legacy.json
+    &empty=1              seed an empty record instead (used to generate fixtures)
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Legacy harness</title>
+    <link rel="icon" href="data:," />
+    <!-- three@0.135.0 addons import the bare specifier "three" (skypack rewrote it the same way) -->
+    <script type="importmap">
+      { "imports": { "three": "/node_modules/three-r135/build/three.module.js" } }
+    </script>
+    <script src="/node_modules/jquery/dist/jquery.js"></script>
+    <link rel="stylesheet" href="/node_modules/jquery-ui-dist/jquery-ui.css" />
+    <script src="/node_modules/jquery-ui-dist/jquery-ui.js"></script>
+    <style>
+      /* harness-only: deterministic page height (see header comment) */
+      #smooth-content {
+        height: 5000px;
+      }
+    </style>
+    <script>
+      (function () {
+        var HDRI = "../../test-assets/hdri/studio_small_09_1k.hdr";
+        var RECORDS = {
+          box: { id: "s3d-box", path: "../../test-assets/models/box-animated/BoxAnimated.glb" },
+          fox: { id: "s3d-fox", path: "../../test-assets/models/fox/Fox.glb" },
+          obj: { id: "s3d-obj", path: "../../test-assets/models/two-boxes-obj/two-boxes.obj" },
+        };
+        var params = new URLSearchParams(location.search);
+        var name = params.get("record");
+        var rec = RECORDS[name];
+        if (!rec) {
+          window.__S3D_CONFIG = { elements: [] };
+          return;
+        }
+        var data;
+        if (params.get("empty") === "1") {
+          data = {
+            bls_id: rec.id,
+            site_no: "1",
+            baslik: null,
+            selected: false,
+            points: [],
+            path: rec.path,
+            hdriPath: HDRI,
+          };
+        } else {
+          var xhr = new XMLHttpRequest();
+          xhr.open("GET", "/fixtures/points.legacy.json", false);
+          xhr.send();
+          data = JSON.parse(xhr.responseText).records[name];
+        }
+        localStorage.clear();
+        localStorage.setItem("AllInOne3d_" + rec.id, JSON.stringify(data));
+        window.__S3D_CONFIG = {
+          record: name,
+          elements: [{ id: rec.id, no: "1", path: data.path, hdri: data.hdriPath }],
+        };
+      })();
+    </script>
+  </head>
+
+  <body>
+    <div id="smooth-wrapper">
+      <div id="smooth-content"></div>
+      <div class="layers"></div>
+      <div class="timeline" id="timeline">
+        <input type="range" id="slider" min="0" max="100" value="0" />
+        <div class="points" id="points"></div>
+      </div>
+      <div class="props">
+        <div class="sections">
+          <button id="addPoint">ADD POINT</button> <button id="removePoint">REMOVE POINT</button>
+          <button id="clear">CLEAR</button> <button id="addElement">ADD ELEMENT</button>
+        </div>
+      </div>
+    </div>
+    <script src="/node_modules/gsap-legacy/dist/gsap.min.js"></script>
+    <script src="/node_modules/gsap-legacy/dist/ScrollTrigger.min.js"></script>
+    <script src="/node_modules/gsap-legacy/dist/ScrollSmoother.min.js"></script>
+    <script type="module" src="/legacy/.harness/main3.harness.js"></script>
+  </body>
+</html>

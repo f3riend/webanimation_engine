@@ -1,0 +1,25 @@
+{
+  "name": "allinone3d",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scroll-driven 3D animation module and visual editor",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "legacy:harness": "node tools/legacy-harness/build.mjs",
+    "legacy:serve": "node tools/static-server.mjs",
+    "legacy:fixture": "npm run legacy:harness && playwright test --config playwright.legacy.config.ts --project=fixture",
+    "legacy:baseline": "npm run legacy:harness && playwright test --config playwright.legacy.config.ts --project=baseline"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "dat.gui": "0.7.9",
+    "gsap-legacy": "npm:gsap@3.13.0",
+    "jquery": "3.6.0",
+    "jquery-ui-dist": "1.12.1",
+    "three-r135": "npm:three@0.135.0"
+  }
+}
