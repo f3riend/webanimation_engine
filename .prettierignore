@@ -1,0 +1,10 @@
+legacy/
+baseline/
+fixtures/
+test-assets/
+dist/
+dist-*/
+coverage/
+package-lock.json
+test-results/
+playwright-report/

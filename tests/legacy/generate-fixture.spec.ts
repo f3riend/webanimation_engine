@@ -79,16 +79,16 @@ test("generate fixtures/points.legacy.json from the legacy module", async ({ pag
     await openLegacy(page, name, true);
     const result = await page.evaluate((plan: PlanPoint[]) => {
       type V3 = { x: number; y: number; z: number };
-      const s3d = (window as unknown as { __s3d: { instances: any[]; THREE: any; getPageHeight(): number } }).__s3d; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const s3d = (window as unknown as { __s3d: { instances: any[]; THREE: any; getPageHeight(): number } }).__s3d;  
       const THREE = s3d.THREE;
       const inst = s3d.instances[0];
       const pageHeight = s3d.getPageHeight();
       const r4 = (v: number) => parseFloat(v.toFixed(4));
       const r2 = (v: number) => parseFloat(v.toFixed(2));
 
-      const meshes: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
-      inst.model.traverse((c: any) => c.isMesh && meshes.push(c)); // eslint-disable-line @typescript-eslint/no-explicit-any
-      const baseSubs = inst.getChildPositions().map((sub: any) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      const meshes: any[] = [];  
+      inst.model.traverse((c: any) => c.isMesh && meshes.push(c));  
+      const baseSubs = inst.getChildPositions().map((sub: any) => ({  
         ...sub,
         position: { x: sub.position.x, y: sub.position.y, z: sub.position.z } as V3,
       }));
@@ -116,7 +116,7 @@ test("generate fixtures/points.legacy.json from the legacy module", async ({ pag
         cam.updateMatrix();
         cam.updateMatrixWorld(true);
 
-        const subs = baseSubs.map((sub: any) => ({ ...sub, position: { ...sub.position } })); // eslint-disable-line @typescript-eslint/no-explicit-any
+        const subs = baseSubs.map((sub: any) => ({ ...sub, position: { ...sub.position } }));  
         for (const change of p.subs) {
           const idx = change.index === "last" ? subs.length - 1 : change.index;
           const sub = subs[idx];

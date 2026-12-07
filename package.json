@@ -8,18 +8,45 @@
     "node": ">=20"
   },
   "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --mode iife && node tools/size-report.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
     "legacy:harness": "node tools/legacy-harness/build.mjs",
     "legacy:serve": "node tools/static-server.mjs",
     "legacy:fixture": "npm run legacy:harness && playwright test --config playwright.legacy.config.ts --project=fixture",
-    "legacy:baseline": "npm run legacy:harness && playwright test --config playwright.legacy.config.ts --project=baseline"
+    "legacy:baseline": "npm run legacy:harness && playwright test --config playwright.legacy.config.ts --project=baseline",
+    "fixtures:convert": "node --experimental-strip-types tools/legacy-to-new.ts"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
     "dat.gui": "0.7.9",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
     "gsap-legacy": "npm:gsap@3.13.0",
+    "happy-dom": "21.0.4",
     "jquery": "3.6.0",
     "jquery-ui-dist": "1.12.1",
-    "three-r135": "npm:three@0.135.0"
+    "prettier": "3.10.2",
+    "tailwindcss": "4.3.5",
+    "three-r135": "npm:three@0.135.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "gsap": "3.15.1",
+    "preact": "10.29.8"
   }
 }

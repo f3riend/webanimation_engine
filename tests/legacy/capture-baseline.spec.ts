@@ -50,7 +50,7 @@ async function settleAt(page: Page, y: number): Promise<void> {
 
 function snapshot(page: Page) {
   return page.evaluate(() => {
-    /* eslint-disable @typescript-eslint/no-explicit-any */
+     
     const s3d = (window as any).__s3d;
     const inst = s3d.instances[0];
     const THREE = s3d.THREE;
@@ -140,7 +140,7 @@ function snapshot(page: Page) {
       },
       orbit: { enabled: inst.orbit.enabled, enablePan: inst.orbit.enablePan, enableDamping: inst.orbit.enableDamping },
     };
-    /* eslint-enable @typescript-eslint/no-explicit-any */
+     
   });
 }
 
