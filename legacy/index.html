@@ -1,0 +1,34 @@
+<?php ?>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css" />
+  <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/draggable.css" />
+</head>
+
+<body>
+  <div id="smooth-wrapper">
+    <div id="smooth-content"> </div>
+    <div class="layers"></div>
+    <div class="timeline" id="timeline"> <input type="range" id="slider" min="0" max="100" value="0" />
+      <div class="points" id="points"></div>
+    </div>
+    <div class="props">
+      <div class="sections"> <button id="addPoint">ADD POINT</button> <button id="removePoint">REMOVE POINT</button> <button id="clear">CLEAR</button> <button id="addElement">ADD ELEMENT</button> </div>
+    </div>
+  </div>
+  <script src="./js/gsap.min.js"></script>
+  <script src="./js/ScrollTrigger.min.js"></script>
+  <script src="./js/ScrollSmoother.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tweakpane@3.1.0/dist/tweakpane.min.js"></script>
+  <script type="module" src="./js/main3_clean.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,43 @@
+# dependencies & build output
+node_modules/
+dist/
+dist-*/
+coverage/
+.vite/
+
+# test output
+test-results/
+playwright-report/
+blob-report/
+legacy/.harness/
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# never commit PHP backend files (may contain credentials)
+*.php
+
+# large / local-only 3D assets: only small, licensed files under test-assets/ are tracked
+local-assets/
+*.hdr
+*.exr
+*.glb
+*.gltf
+*.bin
+*.obj
+*.mtl
+*.fbx
+*.3ds
+*.c4d
+*.fpk
+!test-assets/**
+
+# OS / editor
+.DS_Store
+Thumbs.db
+__MACOSX/
+.idea/
+.vscode/*
+!.vscode/extensions.json

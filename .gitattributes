@@ -1,0 +1,6 @@
+* text=auto eol=lf
+legacy/main3.js -text
+legacy/index.html -text
+*.png binary
+*.glb binary
+*.hdr binary
