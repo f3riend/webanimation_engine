@@ -1,8 +1,54 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <title>AllInOne3D</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AllInOne3D demo</title>
+    <meta name="description" content="Scroll-driven 3D animation module and visual editor — demo." />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l6 3.5v7L8 15l-6-3.5v-7z' fill='%23d4d4d4'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./demo/demo.css" />
   </head>
-  <body></body>
+  <body>
+    <header class="top">
+      <strong>AllInOne3D</strong>
+      <nav>
+        <a id="mode-link" href="?mode=viewer">Ziyaretçi görünümü</a>
+        <button id="reset" type="button">Demoyu sıfırla</button>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <h1>Scroll'a bağlı 3D</h1>
+        <p>
+          Sayfayı kaydırın: kutular, kamera, malzemeler, ışık ve GLTF animasyonları anahtar karelere göre
+          ilerler.
+        </p>
+        <p class="muted">Editör modunda kutuya çift tıklayarak Yerleşim ↔ Sahne arasında geçin.</p>
+      </section>
+      <section>
+        <h2>01</h2>
+        <p>Kutular sayfa koordinatlarında yaşar ve içerikle birlikte kayar.</p>
+      </section>
+      <section>
+        <h2>02</h2>
+        <p>Kamera konumu ve hedefi anahtar kareler arasında yumuşakça değişir.</p>
+      </section>
+      <section>
+        <h2>03</h2>
+        <p>Her mesh'in konumu, metalikliği, pürüzlülüğü ve rengi ayrı ayrı animasyonlanır.</p>
+      </section>
+      <section>
+        <h2>04</h2>
+        <p>Işık profili ve GLTF klibi her segmentin başlangıç noktasından gelir.</p>
+      </section>
+      <section>
+        <h2>05</h2>
+        <p>Son.</p>
+      </section>
+    </main>
+    <script type="module" src="./demo/main.ts"></script>
+  </body>
 </html>
