@@ -117,3 +117,25 @@ a material.
 
 The legacy `FetchAdapter` sent JSON; the brief specifies form-encoded, and that was used. The scene (format
 `version: 1`) travels in the `points` column as opaque JSON.
+
+## Box easing (found while reproducing the baseline)
+
+The legacy box `fromTo` tweens set no `ease`, so GSAP's default `power1.out` applied per segment, while the 3D
+values were lerped linearly with the trigger progress. The baseline confirms this: at local t = 0.3287 the box
+sits at 1-(1-t)² = 0.549 of the segment. The rewrite keeps it: `buildTimeline.ts` eases the six box channels
+with power1.out and the 3D channels stay linear. Both still come from one sampled progress value, so they stay in sync.
+
+## Lighting calibration
+
+The baseline comparison (`tests/e2e/baseline.spec.ts`, soft check) gives a mean absolute RGB difference inside the box,
+over non-background pixels, of 1–21 for `box` and 9–14 for `obj`, on a 0–255 scale. The residue comes from
+anti-aliasing, a slightly stronger specular highlight and the test page background. `fox` reaches 13–52 because
+the animated pose depends on time. Since the light intensities and colour handling carry over (see
+"Colour management"), `INTENSITY_SCALE` stays 1. No preset needed recalibration.
+
+## Initial scroll position
+
+`scrollBinding.snap()` derives the progress from the live scroll position (`st.scroll()` against `start`/`end`).
+`st.progress` can be stale right after a refresh, and the first test run caught exactly that. Until the user
+interacts (wheel, touch, pointer, key), every ScrollTrigger refresh snaps without smoothing, so browser scroll
+restoration does not animate from 0.
