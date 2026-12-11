@@ -9,6 +9,7 @@ export default tseslint.config(
       "legacy/",
       "dist/",
       "dist-*/",
+      "deploy/",
       "coverage/",
       "test-results/",
       "playwright-report/",

@@ -18,6 +18,10 @@ legacy/.harness/
 
 # never commit PHP backend files (may contain credentials)
 *.php
+# …except the credential-free example backend and its tests; real credentials go in config.local.php
+!examples/php/*.php
+!tests/php/*.php
+examples/php/config.local.php
 
 # large / local-only 3D assets: only small, licensed files under test-assets/ are tracked
 local-assets/
@@ -41,3 +45,6 @@ __MACOSX/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# npm run package:php output
+deploy/

@@ -1,0 +1,20 @@
+# Apache. (nginx: see README.md → "nginx")
+
+# never serve settings, credentials, SQL files or databases
+<FilesMatch "^(config\.local\.php|.*\.(sql|sqlite|md|ini))$">
+  Require all denied
+</FilesMatch>
+
+# mod_php ignores .user.ini: raise the upload limits here as well (3D models are larger than PHP's 2 MB default)
+<IfModule mod_php.c>
+  php_value upload_max_filesize 64M
+  php_value post_max_size 66M
+</IfModule>
+<IfModule mod_php7.c>
+  php_value upload_max_filesize 64M
+  php_value post_max_size 66M
+</IfModule>
+
+# JavaScript modules need a JavaScript MIME type
+AddType text/javascript .js .mjs
+AddType model/gltf-binary .glb

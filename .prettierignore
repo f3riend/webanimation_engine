@@ -4,6 +4,7 @@ fixtures/
 test-assets/
 dist/
 dist-*/
+deploy/
 coverage/
 package-lock.json
 test-results/

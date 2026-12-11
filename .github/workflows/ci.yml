@@ -35,3 +35,35 @@ jobs:
             dist/size-report.json
             test-results/
           retention-days: 7
+
+  # examples/php on PHP's built-in server with a real browser, on SQLite and on MySQL
+  php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mysql]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo_sqlite, pdo_mysql
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start MySQL (preinstalled on the runner, user root / root)
+        if: matrix.db == 'mysql'
+        run: |
+          sudo systemctl start mysql.service
+          mysql -uroot -proot -e "CREATE DATABASE a3d_test CHARACTER SET utf8mb4"
+      - run: npm run test:php
+        env:
+          CI: "1"
+          A3D_TEST_DSN: ${{ matrix.db == 'mysql' && 'mysql:host=127.0.0.1;dbname=a3d_test;charset=utf8mb4' || '' }}
+          A3D_DB_USER: root
+          A3D_DB_PASS: root
