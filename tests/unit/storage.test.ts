@@ -48,6 +48,13 @@ describe("LocalStorageAdapter", () => {
     await expect(a.save(record())).rejects.toThrow(/not available/);
     expect(await a.load("x")).toBeNull();
   });
+  it("removes a record", async () => {
+    const a = new LocalStorageAdapter("t:");
+    await a.save(record());
+    await a.remove("el1");
+    expect(await a.load("el1")).toBeNull();
+    expect(localStorage.getItem("t:el1")).toBeNull();
+  });
 });
 
 describe("HttpAdapter", () => {
@@ -67,6 +74,17 @@ describe("HttpAdapter", () => {
     expect(JSON.parse(bodies[1]?.get("points") ?? "")).toEqual(record().scene);
     const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
     expect(headers["Content-Type"]).toBe("application/x-www-form-urlencoded");
+  });
+
+  it("removes with action=delete", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response("", { status: 200 }));
+    await new HttpAdapter("/database3d.php", { fetch: fetchMock }).remove("el1");
+    const body = new URLSearchParams(fetchMock.mock.calls[0]?.[1]?.body as string);
+    expect(Object.fromEntries(body)).toEqual({ action: "delete", bls_id: "el1" });
+    const failing = new HttpAdapter("/x", {
+      fetch: () => Promise.resolve(new Response("", { status: 404 })),
+    });
+    await expect(failing.remove("el1")).rejects.toThrow("HTTP 404");
   });
 
   it("reports HTTP, network and JSON errors", async () => {

@@ -11,7 +11,7 @@ export interface HttpAdapterOptions {
 
 /**
  * Talks to the existing PHP endpoint: POST, `application/x-www-form-urlencoded`,
- * `action=cell|add|update` + the wire columns (see wire.ts).
+ * `action=cell|add|update|delete` + the wire columns (see wire.ts).
  * `save` sends `update`; when the record was never stored (load returned null) it sends `add`.
  */
 export class HttpAdapter implements StorageAdapter {
@@ -34,6 +34,12 @@ export class HttpAdapter implements StorageAdapter {
     const data = await this.post({ action, ...toWire(record) });
     this.known.add(record.id);
     return fromWire(data) ?? record;
+  }
+
+  /** `action=delete&bls_id=…`. The endpoint must implement it (any 2xx response counts as success). */
+  async remove(id: string): Promise<void> {
+    await this.post({ action: "delete", bls_id: id });
+    this.known.delete(id);
   }
 
   private async post(fields: Record<string, string>): Promise<unknown> {

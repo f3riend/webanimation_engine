@@ -6,7 +6,7 @@ import { fromWire, toWire } from "./wire";
 export class LocalStorageAdapter implements StorageAdapter {
   constructor(
     private readonly prefix = "allinone3d:",
-    private readonly storage: Pick<Storage, "getItem" | "setItem"> | null = safeLocalStorage(),
+    private readonly storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null = safeLocalStorage(),
   ) {}
 
   load(id: string): Promise<ElementRecord | null> {
@@ -25,6 +25,15 @@ export class LocalStorageAdapter implements StorageAdapter {
       return Promise.resolve(record);
     } catch (e) {
       return Promise.reject(new StorageError(e instanceof Error ? e.message : "localStorage write failed"));
+    }
+  }
+
+  remove(id: string): Promise<void> {
+    try {
+      this.storage?.removeItem(this.prefix + id);
+      return Promise.resolve();
+    } catch (e) {
+      return Promise.reject(new StorageError(e instanceof Error ? e.message : "localStorage remove failed"));
     }
   }
 }
