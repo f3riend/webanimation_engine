@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AllInOne3D – CDN örneği</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        background: #111;
+        color: #eee;
+      }
+      section {
+        min-height: 100vh;
+        padding: 4rem 2rem;
+        box-sizing: border-box;
+      }
+      header {
+        position: fixed;
+        top: 0;
+        right: 0;
+        padding: 0.75rem 1rem;
+        z-index: 5;
+      }
+      a {
+        color: #9cf;
+      }
+    </style>
+    <!-- Kütüphane adresini TEK yerden değiştirin (bkz. docs/CDN.md). -->
+    <script type="importmap">
+      {
+        "imports": {
+          "allinone3d": "https://cdn.jsdelivr.net/gh/KULLANICI/REPO@v0.1.0/dist/allinone3d.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header><a id="mode-link" href="?mode=viewer">Ziyaretçi görünümü</a></header>
+    <section>
+      <h1>Scroll'a bağlı 3D</h1>
+      <p>Aşağı kaydırın.</p>
+    </section>
+    <section><h2>01</h2></section>
+    <section><h2>02</h2></section>
+    <section><h2>03</h2></section>
+
+    <script type="module">
+      import { mount, LocalStorageAdapter } from "allinone3d";
+
+      // ?mode=viewer → ziyaretçinin gördüğü; aksi halde editör
+      const mode = new URLSearchParams(location.search).get("mode") === "viewer" ? "viewer" : "editor";
+      document.getElementById("mode-link").href = mode === "viewer" ? "?" : "?mode=viewer";
+      document.getElementById("mode-link").textContent = mode === "viewer" ? "Editör" : "Ziyaretçi görünümü";
+
+      // Sahneler tarayıcıda saklanır. Gerçek sitede HttpAdapter("/kayit.php") kullanın.
+      const storage = new LocalStorageAdapter("ornek:");
+
+      // Sayfadaki öğelerin listesi (Katmanlar paneli bu listeyi değiştirir)
+      const LIST = "ornek:liste";
+      const readList = () => JSON.parse(localStorage.getItem(LIST) ?? '["hero-3d"]');
+      const writeList = (ids) => localStorage.setItem(LIST, JSON.stringify(ids));
+
+      // Hazır model seçenekleri (kullanıcı ayrıca kendi dosyasını yükleyebilir veya URL girebilir)
+      const models = [
+        {
+          name: "Fox (Khronos örneği)",
+          path: "https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/Fox/glTF-Binary/Fox.glb",
+        },
+      ];
+
+      async function add(id) {
+        await mount({
+          id,
+          storage,
+          mode,
+          locale: "tr",
+          model: models[0].path,
+          models,
+          onAddElement: () => {
+            const next = `el-${Date.now().toString(36)}`;
+            writeList([...readList(), next]);
+            add(next);
+          },
+          onRemoveElement: (removed) => writeList(readList().filter((x) => x !== removed)),
+        });
+      }
+
+      for (const id of readList()) await add(id);
+    </script>
+  </body>
+</html>

@@ -31,6 +31,6 @@ logged to the console, and ran a render loop permanently.
 
 | Bundle                                                                   | raw      | gzip         |
 | ------------------------------------------------------------------------ | -------- | ------------ |
-| Viewer ESM (`allinone3d.js` + static chunks, three.js and GSAP included) | 787.3 kB | **215.6 kB** |
-| Lazy chunks (editor, OBJ loader)                                         | 116.5 kB | 31.4 kB      |
-| Viewer IIFE (`allinone3d.iife.js`)                                       | 784.1 kB | 214.7 kB     |
+| Viewer ESM (`allinone3d.js` + static chunks, three.js and GSAP included) | 793.5 kB | **218.2 kB** |
+| Lazy chunks (editor, OBJ loader, glTF decoders, upload packer)           | 258.7 kB | 81.9 kB      |
+| Viewer IIFE (`allinone3d.iife.js`, decoders inlined: no code splitting)  | 880.3 kB | 249.5 kB     |

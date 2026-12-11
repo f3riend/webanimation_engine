@@ -62,10 +62,39 @@ IIFE builds cannot split code, so `mode: "editor"` throws a descriptive error in
 | `locale`                    | `"tr"`                | `"tr"` or `"en"` (all UI text is in `src/i18n`)          |
 | `models`, `hdris`           | `[]`                  | editor: choices for the model / HDRI selects             |
 | `onAddElement`              | –                     | editor: shows "Add element"; the host decides the new id |
+| `onRemoveElement`           | –                     | editor: an element was removed in the layers panel       |
+| `uploadModel`               | data URL              | editor: stores the uploaded model (always one `.glb`)    |
+| `allowModelUpload`          | `true`                | editor: shows the model upload buttons                   |
+| `onChange`, `onSave`        | –                     | `(record, row)` on every edit / after each save          |
+| `onSaveError`               | –                     | `(error, record)`                                        |
+| `decoderPaths`              | public CDNs           | `{ draco, basis }` decoder folders for compressed glTF   |
 | `zIndex`, `siteNo`, `debug` | –                     |                                                          |
 
-`mount()` returns `{ id, mode, ready, refresh(), inspect(), destroy() }`. `destroy()` removes listeners, the
-ScrollTrigger, the GSAP timeline, the WebGL context (`forceContextLoss`) and the DOM.
+`mount()` returns `{ id, mode, ready, refresh(), inspect(), destroy(), getRecord(), getRow(), save(), on() }`.
+`destroy()` removes listeners, the ScrollTrigger, the GSAP timeline, the WebGL context (`forceContextLoss`) and
+the DOM.
+
+Reading the edited data from the host page:
+
+```js
+const el = await mount({ id: "hero-3d", mode: "editor", storage });
+el.getRecord(); // copy of { id, model, hdri, scene: { version, options, keyframes }, ... }
+el.getRow(); // backend columns as strings: { bls_id, site_no, baslik, selected, points, path, hdriPath }
+el.on("change", (record, row) => {}); // also "save" and "saveError"; returns an unsubscribe function
+await el.save(); // save now instead of waiting for the debounce
+```
+
+### Models
+
+glTF (`.glb`, `.gltf` with external or embedded resources, Draco / Meshopt / KTX2 compressed) and OBJ (+ MTL)
+are loaded from URLs. Editor uploads accept a single file, several files (a `.gltf` with its `.bin` and textures,
+an `.obj` with its `.mtl` and textures), a folder or a `.zip`; they are packed in the browser into **one
+self-contained `.glb`** before `uploadModel` receives them, so a stored model never depends on companion files.
+Models can also be dropped onto the page (files, folders, links) or pasted as a link (Ctrl+V). Without
+`uploadModel`, records kept in `LocalStorageAdapter` reference the GLB in IndexedDB (`local-model:…`), because
+localStorage holds only ~5 MB; other adapters get a data URL. GitHub `blob` and Dropbox share links are turned
+into direct downloads; a remote server must allow CORS.
+A PHP + MySQL backend (storage endpoint, upload endpoint, example page) is in [`examples/php`](examples/php).
 
 ### Storage contract
 
@@ -75,6 +104,7 @@ ScrollTrigger, the GSAP timeline, the WebGL context (`forceContextLoss`) and the
 | ---------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
 | `cell`           | `bls_id`                                                    | the row (object or 1-element array), empty body when missing |
 | `add` / `update` | `bls_id, site_no, baslik, selected, points, path, hdriPath` | the stored row                                               |
+| `delete`         | `bls_id`                                                    | any 2xx                                                      |
 
 `points` carries the scene as opaque JSON (`{ version: 1, options, keyframes }`, see `src/types.ts`).
 Keyframes store normalised scroll progress (0–1), not pixels.
@@ -126,6 +156,7 @@ npm run typecheck
 npm test             # unit tests (vitest)
 npm run build        # dist/: ESM + lazy chunks, IIFE, size report
 npm run test:e2e     # playwright: legacy-baseline equivalence, viewer, editor, build smoke tests
+npm run test:php     # examples/php on PHP's built-in server + SQLite (needs php 8.2+, PHP_BIN to override)
 npm run build:demo   # static demo in dist-demo/
 ```
 
