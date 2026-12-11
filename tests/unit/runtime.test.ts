@@ -9,7 +9,7 @@ import {
 } from "three";
 import { describe, expect, it } from "vitest";
 import { AnimationDirector } from "../../src/runtime/animationDirector";
-import { mtlUrlsFor, parseMtl } from "../../src/runtime/loaders";
+import { isObjPath, modelDisplayName, mtlUrlsFor, parseMtl } from "../../src/runtime/loaders";
 import { buildMeshRegistry } from "../../src/runtime/meshRegistry";
 
 describe("parseMtl / mtlUrlsFor", () => {
@@ -32,6 +32,24 @@ describe("parseMtl / mtlUrlsFor", () => {
       "http://x/a/m.mtl",
     ]);
     expect(mtlUrlsFor("http://x/a/m.obj", "o a")).toEqual(["http://x/a/m.mtl"]);
+  });
+  it("has no material library candidates for an embedded (data URL) OBJ", () => {
+    expect(mtlUrlsFor("data:model/obj;base64,bw==#name=a.obj", "mtllib lib.mtl")).toEqual([]);
+  });
+});
+
+describe("uploaded models (data URLs)", () => {
+  it("detects OBJ by path or MIME type", () => {
+    expect(isObjPath("/m/a.obj")).toBe(true);
+    expect(isObjPath("/m/a.OBJ?v=2")).toBe(true);
+    expect(isObjPath("/m/a.glb")).toBe(false);
+    expect(isObjPath("data:model/obj;base64,bw==#name=a.obj")).toBe(true);
+    expect(isObjPath("data:model/gltf-binary;base64,Z2xURg==#name=x.obj")).toBe(false);
+  });
+  it("labels models by file name", () => {
+    expect(modelDisplayName("https://cdn.x/models/Fox.glb?v=1")).toBe("Fox.glb");
+    expect(modelDisplayName("data:model/gltf-binary;base64,AAAA#name=My%20Car.glb")).toBe("My Car.glb");
+    expect(modelDisplayName("data:model/gltf-binary;base64,AAAA")).toBe("model");
   });
 });
 

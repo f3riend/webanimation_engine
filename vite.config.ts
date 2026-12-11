@@ -14,6 +14,20 @@ const copyDemoData = (): Plugin => ({
 });
 
 /**
+ * three's DRACOLoader / KTX2Loader point at their default decoder files with `new URL(…, import.meta.url)`,
+ * which library mode would inline as megabytes of base64. We always pass the decoder location
+ * (`decoderPaths`, see runtime/loaders.ts), so those defaults are dropped.
+ */
+const dropDecoderAssets = (): Plugin => ({
+  name: "drop-decoder-assets",
+  enforce: "pre",
+  transform(code, id) {
+    if (!/three[\\/]examples[\\/]jsm[\\/]loaders[\\/](DRACOLoader|KTX2Loader)\.js$/.test(id)) return null;
+    return code.replace(/new URL\(\s*['"][^'"]+['"]\s*,\s*import\.meta\.url\s*\)\.toString\(\)/g, "''");
+  },
+});
+
+/**
  * Modes:
  *   (dev)          demo app + test pages, editor enabled
  *   build          ESM library: dist/allinone3d.js (viewer) + lazily imported editor chunk
@@ -23,7 +37,7 @@ const copyDemoData = (): Plugin => ({
 export default defineConfig(({ command, mode }) => {
   const iife = mode === "iife";
   const base = {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), dropDecoderAssets()],
     define: { __S3D_EDITOR__: JSON.stringify(!iife) },
     oxc: { jsx: { runtime: "automatic" as const, importSource: "preact" } },
     server: { port: 5173, strictPort: true },
