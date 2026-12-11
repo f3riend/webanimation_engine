@@ -100,6 +100,11 @@ async function add(id: string): Promise<void> {
         writeList([...ids, next]);
         void add(next);
       },
+      onRemoveElement: (removed) => {
+        writeList(readList().filter((x) => x !== removed));
+        const i = handles.findIndex((h) => h.id === removed);
+        if (i >= 0) handles.splice(i, 1);
+      },
     }),
   );
 }

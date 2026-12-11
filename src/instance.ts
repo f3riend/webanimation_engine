@@ -10,11 +10,12 @@ import { createLogger, type Logger } from "./log";
 import { AnimationDirector } from "./runtime/animationDirector";
 import { Interaction, type ControlMode, type InteractionHost } from "./runtime/interaction";
 import { Lighting } from "./runtime/lighting";
-import { loadHdri, loadModel } from "./runtime/loaders";
+import { loadHdri, loadModel, type DecoderPaths } from "./runtime/loaders";
 import { LoadingOverlay } from "./runtime/loadingOverlay";
 import { buildMeshRegistry, type MeshEntry, type MeshRegistry } from "./runtime/meshRegistry";
 import { Scene3D } from "./runtime/scene3d";
 import type { StorageAdapter } from "./storage/types";
+import { toWire, type WireRow } from "./storage/wire";
 import {
   BOX,
   CAMERA_POSITION,
@@ -69,6 +70,34 @@ export interface MountOptions {
   hdris?: AssetOption[];
   /** editor: enables the "Add element" button */
   onAddElement?: () => void;
+  /**
+   * editor: called after the element was removed from the layers panel (record deleted from storage,
+   * element destroyed). Use it to drop the id from your own element list.
+   */
+  onRemoveElement?: (id: string) => void;
+  /**
+   * editor: shows "Upload model" (default true). Users may pick a .glb, a .gltf together with its .bin and
+   * textures (several files or a whole folder), an .obj with its .mtl and textures, or a .zip of any of these.
+   */
+  allowModelUpload?: boolean;
+  /**
+   * editor: stores an uploaded model and resolves with its public URL. The file is always ONE
+   * self-contained `.glb` (buffers and textures embedded), so the server only has to save a single file.
+   * Without it the GLB is embedded in the record as a data URL (fine for demos; localStorage holds ~5 MB).
+   */
+  uploadModel?: (file: File) => Promise<string>;
+  /** glTF decoder locations (Draco, KTX2/Basis). Fetched only for models that use that compression. */
+  decoderPaths?: DecoderPaths;
+  /**
+   * Called on every change of the element's data (editor edits, model / HDRI change), with the record and
+   * the same data as backend columns (`row`, what `HttpAdapter` posts). Use it to keep your own variable or
+   * form field in sync. Not debounced — see `onSave` for the persisted state.
+   */
+  onChange?: (record: ElementRecord, row: WireRow) => void;
+  /** Called after the storage adapter saved the record. */
+  onSave?: (record: ElementRecord, row: WireRow) => void;
+  /** Called when saving failed. */
+  onSaveError?: (error: Error, record: ElementRecord) => void;
 }
 
 export const DEFAULT_SCRUB = 0.8;
@@ -103,6 +132,8 @@ export interface InspectSnapshot {
   keyframes: number[];
   rotateEnabled: boolean;
 }
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 const maxScroll = (): number => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 
@@ -254,15 +285,20 @@ export class Instance implements InteractionHost {
     overlay.progress("model", 0);
     tasks.push(
       (modelUrl
-        ? loadModel(modelUrl, (f) => overlay.progress("model", f))
+        ? loadModel(modelUrl, (f) => overlay.progress("model", f), {
+            renderer: this.scene3d.renderer,
+            decoders: this.options.decoderPaths,
+          })
         : Promise.reject(new Error("no model"))
       )
         .then((m) => {
           st.loaded = m;
+          this.lastModelError = "";
           overlay.progress("model", 1);
         })
         .catch((e: unknown) => {
           this.log.error("model failed", e);
+          this.lastModelError = e instanceof Error ? e.message : String(e);
           st.failed = this.t("loading.errorModel");
         }),
     );
@@ -528,6 +564,42 @@ export class Instance implements InteractionHost {
   private emit(event: InstanceEvent): void {
     const set = this.listeners.get(event);
     if (set) for (const fn of set) fn();
+    if (event === "record" && this.options.onChange) {
+      const r = this.record;
+      this.callback(() => this.options.onChange?.(clone(r), toWire(r)));
+    }
+  }
+
+  /** User callbacks must not break the editor. */
+  private callback(fn: () => void): void {
+    try {
+      fn();
+    } catch (e) {
+      this.log.error("callback threw", e);
+    }
+  }
+
+  /** public API: a copy of the current record (the caller may change it freely) */
+  getRecord(): ElementRecord {
+    return clone(this.record);
+  }
+
+  /** public API: saves now (skips the debounce) and resolves with the stored record */
+  async saveNow(): Promise<ElementRecord> {
+    clearTimeout(this.saveTimer);
+    const r = this.record;
+    try {
+      const stored = await this.storage.save(r);
+      this.emit("saved");
+      this.callback(() => this.options.onSave?.(clone(r), toWire(r)));
+      return clone(stored);
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      this.lastSaveError = err.message;
+      this.emit("saveError");
+      this.callback(() => this.options.onSaveError?.(err, clone(r)));
+      throw err;
+    }
   }
 
   get currentProgress(): number {
@@ -601,21 +673,34 @@ export class Instance implements InteractionHost {
     this.persist();
   }
 
+  /** Drops a pending debounced save (before the record is deleted). */
+  cancelPendingSave(): void {
+    clearTimeout(this.saveTimer);
+  }
+
   /** Debounced save. */
   persist(delay = 400): void {
     clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
-      this.storage.save(this.record).then(
-        () => this.emit("saved"),
+      const saved = this.record;
+      this.storage.save(saved).then(
+        () => {
+          this.emit("saved");
+          this.callback(() => this.options.onSave?.(clone(saved), toWire(saved)));
+        },
         (e: unknown) => {
           this.lastSaveError = e instanceof Error ? e.message : String(e);
           this.emit("saveError");
+          const err = e instanceof Error ? e : new Error(String(e));
+          this.callback(() => this.options.onSaveError?.(err, clone(saved)));
         },
       );
     }, delay);
   }
 
   lastSaveError = "";
+  /** message of the last failed model load ("" after a successful one) */
+  lastModelError = "";
 
   async changeModel(path: string): Promise<void> {
     this.director?.stop();

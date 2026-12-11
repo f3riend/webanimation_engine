@@ -41,6 +41,19 @@ export function App(p: { store: EditorStore }) {
       <TimelineBar c={c} />
       <Toasts items={store.toasts} closeLabel={t("toast.close")} onClose={(id) => store.dismiss(id)} />
       <ConfirmDialog state={store.confirm} />
+      {store.dropTarget !== null && (
+        <div
+          data-testid="drop-overlay"
+          class="pointer-events-none fixed inset-3 grid place-items-center rounded-xl border-2 border-dashed border-neutral-300 bg-neutral-950/60"
+        >
+          <div class="text-center">
+            <div class="text-[15px] font-medium text-neutral-50">
+              {t("drop.hint", { target: t("layers.element", { id: store.dropTarget }) })}
+            </div>
+            <div class="mt-1 text-neutral-300">{t("drop.sub")}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,56 @@
+import { useRef } from "preact/hooks";
+import { modelDisplayName } from "../../runtime/loaders";
 import { LIGHTING_PRESETS, type LightingPresetName } from "../../types";
+import { Button } from "../../ui/Button";
 import { Hint, Panel, Section } from "../../ui/Panel";
-import { ColorField, NumberField, Select, Slider, TextField, Toggle } from "../../ui/Fields";
-import type { EditorController } from "../controller";
+import { ColorField, FieldRow, NumberField, Select, Slider, TextField, Toggle } from "../../ui/Fields";
+import { MODEL_FILE_ACCEPT, type EditorController } from "../controller";
+
+/**
+ * "Your model": hidden file inputs behind buttons (they live in the editor's shadow root). Files: a .glb,
+ * a .gltf / .obj together with its .bin, .mtl and textures, or a .zip. Folder: the model's whole folder.
+ */
+function ModelUpload(p: { c: EditorController }) {
+  const files = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
+  const t = p.c.instance.t;
+  const onChange = (e: Event) => {
+    const el = e.currentTarget as HTMLInputElement;
+    const picked = el.files ? [...el.files] : [];
+    el.value = ""; // picking the same files again must fire change again
+    if (picked.length) void p.c.uploadModel(picked);
+  };
+  return (
+    <FieldRow label={t("field.modelUpload")}>
+      <input
+        ref={files}
+        type="file"
+        multiple
+        accept={MODEL_FILE_ACCEPT}
+        class="hidden"
+        data-testid="model-file"
+        onChange={onChange}
+      />
+      <input
+        ref={folder}
+        type="file"
+        // non-standard but supported by every current browser
+        {...{ webkitdirectory: "", directory: "" }}
+        class="hidden"
+        data-testid="model-folder"
+        onChange={onChange}
+      />
+      <div class="flex w-full flex-col gap-1">
+        <Button class="w-full" onClick={() => files.current?.click()}>
+          {t("model.upload")}
+        </Button>
+        <Button class="w-full" onClick={() => folder.current?.click()}>
+          {t("model.uploadFolder")}
+        </Button>
+      </div>
+    </FieldRow>
+  );
+}
 
 export function Inspector(p: { c: EditorController | null; emptyLabel: string }) {
   const c = p.c;
@@ -24,7 +73,7 @@ export function Inspector(p: { c: EditorController | null; emptyLabel: string })
   const withCurrent = (list: { name: string; path: string }[], current: string) =>
     (list.some((m) => m.path === current) || !current
       ? list
-      : [{ name: current.split("/").pop() ?? current, path: current }, ...list]
+      : [{ name: modelDisplayName(current), path: current }, ...list]
     ).map((m) => ({ value: m.path, label: m.name }));
   const anim = inst.currentAnimation();
   const clips = inst.director?.clipNames ?? [];
@@ -87,6 +136,13 @@ export function Inspector(p: { c: EditorController | null; emptyLabel: string })
             onCommit={(v) => void c.setModel(v)}
           />
         )}
+        <TextField
+          label={t("field.modelUrl")}
+          value={inst.record.model.startsWith("data:") ? "" : inst.record.model}
+          placeholder={inst.record.model.startsWith("data:") ? c.modelLabel : "https://…/model.glb"}
+          onCommit={(v) => void c.setModelUrl(v)}
+        />
+        {inst.options.allowModelUpload !== false && <ModelUpload c={c} />}
       </Section>
 
       <Section title={t("section.material")} disabled={!scene || !mat}>

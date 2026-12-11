@@ -12,25 +12,57 @@ export function LayersPanel(p: { store: EditorStore; title: string }) {
     <Panel title={p.title} class="w-56">
       <ul class="max-h-56 overflow-y-auto p-1" role="listbox" aria-label={p.title}>
         {p.store.controllers.map((c) => (
-          <li key={c.id}>
+          <li
+            key={c.id}
+            class={cx(
+              "group flex items-center rounded-md",
+              c === sel ? "bg-neutral-700 text-neutral-50" : "text-neutral-300 hover:bg-neutral-800",
+            )}
+          >
             <button
               type="button"
               role="option"
               aria-selected={c === sel}
               class={cx(
-                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px]",
-                c === sel ? "bg-neutral-700 text-neutral-50" : "text-neutral-300 hover:bg-neutral-800",
+                "flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px]",
                 tokens.focus,
               )}
               onClick={() => p.store.select(c.id)}
             >
               <span
                 class={cx(
-                  "size-2 rounded-full",
+                  "size-2 shrink-0 rounded-full",
                   c.instance.record.scene.keyframes.length ? "bg-neutral-200" : "bg-neutral-600",
                 )}
               />
               <span class="truncate">{c.instance.t("layers.element", { id: c.id })}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="layer-remove"
+              title={c.instance.t("layers.remove")}
+              aria-label={c.instance.t("layers.removeElement", { id: c.id })}
+              class={cx(
+                "mr-1 grid size-6 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-red-600/90 hover:text-white",
+                "opacity-60 group-hover:opacity-100 focus-visible:opacity-100",
+                tokens.focus,
+              )}
+              onClick={() => void c.remove()}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                class="size-3.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.6 8.5h4.8l.6-8.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
             </button>
           </li>
         ))}

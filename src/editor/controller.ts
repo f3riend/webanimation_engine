@@ -5,6 +5,21 @@
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import type { Instance } from "../instance";
+import { isLocalFilePath, modelDisplayName, normalizeModelUrl } from "../runtime/loaders";
+import { deleteLocalModel, isLocalModel, putLocalModel } from "../runtime/modelStore";
+import { LocalStorageAdapter } from "../storage/localStorageAdapter";
+import {
+  MODEL_PACKAGE_ACCEPT,
+  HEAVY_TRIANGLES,
+  ModelPackageError,
+  TARGET_TRIANGLES,
+  canOptimize,
+  glbTriangles,
+  optimizeModel,
+  packModel,
+  pickFiles,
+  type PackedModel,
+} from "./modelPackage";
 import type { MeshEntry } from "../runtime/meshRegistry";
 import { indexAtOrBefore } from "../timeline/normalize";
 import { moveKeyframe, patchAt, removeKeyframe } from "../timeline/keyframes";
@@ -15,6 +30,36 @@ import { transition, type EditorMode, type ModeEvent } from "./modes";
 import type { EditorStore } from "./store";
 
 const DEFAULT_ANIMATION: AnimationSetting = { enabled: true, index: 0, speed: 1, loop: true, time: 0 };
+
+/** File types the "Upload model" button accepts (a model plus its companion files, or a .zip). */
+export const MODEL_FILE_ACCEPT = MODEL_PACKAGE_ACCEPT;
+
+/** Extension of a file that can be the main model file (or a zip holding one), else null. */
+export function modelFileExtension(name: string): string | null {
+  const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+  return ["glb", "gltf", "obj", "zip"].includes(ext) ? ext : null;
+}
+
+/**
+ * Default `uploadModel`: embeds the (packed, self-contained) GLB as a data URL, with the original file
+ * name in a `#name=` fragment for the UI.
+ */
+export function fileToModelDataUrl(file: File): Promise<string> {
+  const ext = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase();
+  const mime = ext === "obj" ? "model/obj" : ext === "gltf" ? "model/gltf+json" : "model/gltf-binary";
+  if (!ext || !["glb", "gltf", "obj"].includes(ext))
+    return Promise.reject(new Error(`unsupported file: ${file.name}`));
+  const blob = new Blob([file], { type: mime });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(`${reader.result}#name=${encodeURIComponent(file.name)}`)
+        : reject(new Error("read failed"));
+    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+    reader.readAsDataURL(blob);
+  });
+}
 
 export class EditorController {
   mode: EditorMode = "layout";
@@ -28,6 +73,7 @@ export class EditorController {
   constructor(
     readonly instance: Instance,
     readonly store: EditorStore,
+    private readonly removeElement: () => Promise<void> = () => Promise.resolve(),
   ) {
     const signal = this.abort.signal;
     if (!instance.scene3d.orbit)
@@ -286,8 +332,162 @@ export class EditorController {
       return;
     }
     if (this.mode === "scene") this.setMode("exit");
+    const previous = this.instance.record.model;
     await this.instance.changeModel(path);
+    // an uploaded model kept in this browser is no longer referenced
+    if (previous !== path && isLocalModel(previous)) void deleteLocalModel(previous).catch(() => undefined);
+    if (this.instance.lastModelError)
+      this.store.toast(this.instance.t("toast.uploadError", { msg: this.instance.lastModelError }), "error");
     this.store.notify();
+  }
+
+  /**
+   * Loads a model the user picked from disk: one or more files, a folder, or a .zip. They are packed into
+   * one self-contained .glb (see modelPackage.ts), stored through `options.uploadModel`, else as a data URL.
+   */
+  async uploadModel(files: File | Iterable<File>): Promise<void> {
+    const inst = this.instance;
+    const t = inst.t;
+    const list = files instanceof File ? [files] : [...files];
+    if (!list.some((f) => modelFileExtension(f.name))) {
+      this.store.toast(t("toast.badModelFile"), "error");
+      return;
+    }
+    let url: string;
+    try {
+      const packed = await this.packWithCompanions(list);
+      if (!packed) return; // the user cancelled
+      if (packed.missing.length)
+        this.store.toast(
+          t("toast.missingTextures", { files: packed.missing.slice(0, 4).join(", ") }),
+          "error",
+        );
+      packed.file = await this.offerOptimize(packed.file);
+      url = await (inst.options.uploadModel ?? this.defaultModelStore())(packed.file);
+    } catch (e) {
+      inst.log.error("model upload failed", e);
+      const msg =
+        e instanceof ModelPackageError && e.missing.length
+          ? t("toast.missingFiles", { files: e.missing.slice(0, 4).join(", ") })
+          : e instanceof Error
+            ? e.message
+            : String(e);
+      this.store.toast(t("toast.uploadError", { msg }), "error");
+      return;
+    }
+    if (inst.isDestroyed) return;
+    await this.setModel(url);
+  }
+
+  /**
+   * Packs the picked files. A web page cannot read files next to the one the user picked, so when the
+   * model references files that were not picked (scene.bin, textures/…), the user is asked to pick the
+   * model's folder (or the missing files) and the packing is retried with everything together.
+   */
+  private async packWithCompanions(first: File[]): Promise<PackedModel | null> {
+    const t = this.instance.t;
+    let files = first;
+    for (;;) {
+      let missing: string[];
+      let fatal: boolean;
+      let packed: PackedModel | null = null;
+      try {
+        packed = await packModel(files);
+        missing = packed.missing;
+        fatal = false;
+      } catch (e) {
+        if (!(e instanceof ModelPackageError) || !e.missing.length || !e.fatal) throw e;
+        missing = e.missing;
+        fatal = true;
+      }
+      if (!missing.length && packed) return packed;
+      if (this.instance.isDestroyed) return null;
+      const list = missing.slice(0, 6).join(", ") + (missing.length > 6 ? ` (+${missing.length - 6})` : "");
+      const ok = await this.store.ask({
+        title: t("upload.needFilesTitle"),
+        message: t(fatal ? "upload.needFiles" : "upload.needTextures", { files: list }),
+        confirmLabel: t("upload.pickFolder"),
+        cancelLabel: fatal ? t("confirm.cancel") : t("upload.withoutTextures"),
+      });
+      if (!ok) return fatal ? null : packed;
+      // still inside the click's user activation, so the picker may open
+      const more = await pickFiles(this.instance.box.host.ownerDocument);
+      if (!more.length) return fatal ? null : packed;
+      files = [...files, ...more];
+    }
+  }
+
+  /**
+   * Where an upload goes without `options.uploadModel`: records kept in the browser get the file in
+   * IndexedDB (localStorage holds only ~5 MB); other backends get it embedded as a data URL.
+   */
+  private defaultModelStore(): (file: File) => Promise<string> {
+    return this.instance.storage instanceof LocalStorageAdapter ? putLocalModel : fileToModelDataUrl;
+  }
+
+  /** Heavy models make scrolling stutter: offers to simplify them before they are stored. */
+  private async offerOptimize(file: File): Promise<File> {
+    const t = this.instance.t;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const tris = glbTriangles(bytes);
+    if (tris <= HEAVY_TRIANGLES || !canOptimize(bytes)) return file;
+    const fmt = (n: number) => Math.round(n / 1000).toLocaleString(this.instance.options.locale ?? "tr");
+    const ok = await this.store.ask({
+      title: t("optimize.title"),
+      message: t("optimize.message", { n: fmt(tris), target: fmt(TARGET_TRIANGLES) }),
+      confirmLabel: t("optimize.yes"),
+      cancelLabel: t("optimize.no"),
+    });
+    if (!ok) return file;
+    this.store.toast(t("optimize.working"));
+    try {
+      const out = await optimizeModel(file);
+      this.store.toast(t("optimize.done", { before: fmt(out.before), after: fmt(out.after) }));
+      return out.file;
+    } catch (e) {
+      this.instance.log.error("optimize failed", e);
+      this.store.toast(t("optimize.failed"), "error");
+      return file;
+    }
+  }
+
+  /** Model from a URL typed, pasted or dropped by the user. */
+  async setModelUrl(url: string): Promise<void> {
+    const v = url.trim();
+    if (!v) return;
+    if (isLocalFilePath(v)) {
+      this.store.toast(this.instance.t("toast.localPath"), "error");
+      return;
+    }
+    await this.setModel(normalizeModelUrl(v));
+  }
+
+  get modelLabel(): string {
+    const m = this.instance.record.model;
+    return m ? modelDisplayName(m) : "";
+  }
+
+  /** Layers panel: asks, then deletes the element from storage and the page. */
+  async remove(): Promise<void> {
+    const t = this.instance.t;
+    const ok = await this.store.ask({
+      title: t("confirm.title"),
+      message: t("confirm.removeElement", { id: this.id }),
+      confirmLabel: t("layers.remove"),
+      cancelLabel: t("confirm.cancel"),
+      destructive: true,
+    });
+    if (!ok || this.instance.isDestroyed) return;
+    const store = this.store;
+    try {
+      const model = this.instance.record.model;
+      await this.removeElement();
+      if (isLocalModel(model)) void deleteLocalModel(model).catch(() => undefined);
+      store.toast(t("toast.removed"));
+    } catch (e) {
+      this.instance.log.error("remove failed", e);
+      store.toast(t("toast.removeError", { msg: e instanceof Error ? e.message : String(e) }), "error");
+    }
   }
 
   setRotateEnabled(v: boolean): void {

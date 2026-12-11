@@ -7,6 +7,8 @@ export class EditorStore {
   selectedId: string | null = null;
   toasts: ToastItem[] = [];
   confirm: ConfirmState | null = null;
+  /** id of the element a model is being dragged onto (drop overlay), null when nothing is dragged */
+  dropTarget: string | null = null;
   version = 0;
   private readonly listeners = new Set<() => void>();
   private raf = 0;

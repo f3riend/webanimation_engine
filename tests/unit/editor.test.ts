@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fileToModelDataUrl, modelFileExtension } from "../../src/editor/controller";
 import { dragBox, MIN_BOX_SIZE } from "../../src/editor/dragResize";
 import { transition } from "../../src/editor/modes";
 import { splitPropertyRules } from "../../src/ui/styles";
@@ -52,5 +53,23 @@ describe("splitPropertyRules", () => {
     expect(properties).toContain("@property --tw-b");
     expect(rest).not.toContain("@property");
     expect(rest).toContain(".b{--tw-a:1}");
+  });
+});
+
+describe("model upload", () => {
+  it("accepts single-file model formats only", () => {
+    expect(modelFileExtension("Fox.GLB")).toBe("glb");
+    expect(modelFileExtension("scene.gltf")).toBe("gltf");
+    expect(modelFileExtension("two-boxes.obj")).toBe("obj");
+    expect(modelFileExtension("scene.bin")).toBeNull();
+    expect(modelFileExtension("noext")).toBeNull();
+  });
+  it("embeds the file as a data URL with a model MIME type and the file name", async () => {
+    const url = await fileToModelDataUrl(new File(["o a v 0 0 0"], "My Box.obj"));
+    expect(url.startsWith("data:model/obj;base64,")).toBe(true);
+    expect(url.endsWith("#name=My%20Box.obj")).toBe(true);
+    const payload = url.slice(url.indexOf(",") + 1, url.indexOf("#"));
+    expect(atob(payload)).toBe("o a v 0 0 0");
+    await expect(fileToModelDataUrl(new File(["x"], "a.fbx"))).rejects.toThrow(/unsupported/);
   });
 });
