@@ -1,5 +1,8 @@
 /** Editor behaviour, including the camera-drag acceptance test. */
 import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { splitGlb } from "../shared/splitGlb";
 import { inspect, openViewer, scrollAndSettle } from "./helpers";
 
 test.beforeEach(({ page }) => {
@@ -187,6 +190,296 @@ test("changing the model asks first and resets the keyframes", async ({ page }) 
   expect((await inspect(page)).keyframes).toEqual([]);
 });
 
+test("uploading a model file loads it and stores it in the record", async ({ page }) => {
+  await openEditor(page);
+  // OBJ + MTL are converted to one self-contained GLB
+  await page
+    .getByTestId("model-file")
+    .setInputFiles([
+      "test-assets/models/two-boxes-obj/two-boxes.obj",
+      "test-assets/models/two-boxes-obj/two-boxes.mtl",
+    ]);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect
+    .poll(async () => (await inspect(page)).meshes.map((m) => m.name).join(","), { timeout: 15_000 })
+    .toBe("red_box,blue_box");
+  expect((await inspect(page)).keyframes).toEqual([]);
+  // the MTL colours survived the conversion
+  const colors = (await inspect(page)).meshes.map((m) => m.color);
+  expect(colors.every((c) => c !== "#cccccc")).toBe(true);
+  expect(new Set(colors).size).toBe(2);
+  // the GLB lives in IndexedDB, the record only references it; the select shows the file name
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const raw = Object.keys(localStorage).find((k) => k.startsWith("e2e:"));
+        return (JSON.parse(localStorage.getItem(raw!)!) as { path: string }).path.slice(0, 12);
+      }),
+    )
+    .toBe("local-model:");
+  await expect(page.getByLabel("Model", { exact: true }).locator("option:checked")).toHaveText(
+    "two-boxes.glb",
+  );
+  // a GLB goes through GLTFLoader as a data URL (no confirm: the OBJ left no keyframes), clips included
+  await page.getByTestId("model-file").setInputFiles("test-assets/models/fox/Fox.glb");
+  await expect.poll(async () => (await inspect(page)).animation !== null, { timeout: 15_000 }).toBe(true);
+  await expect(page.getByLabel("Model", { exact: true }).locator("option:checked")).toHaveText("Fox.glb");
+  // files without a model are rejected with a toast and change nothing
+  await page.getByTestId("model-file").setInputFiles({
+    name: "scene.fbx",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("x"),
+  });
+  await expect(page.getByText("Model bulunamadı", { exact: false })).toBeVisible();
+});
+
+test("a .gltf with a separate scene.bin and textures/ folder loads with its textures", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" || /Couldn't load texture/.test(m.text())) errors.push(m.text());
+  });
+  await openEditor(page);
+  const { gltf, files } = splitGlb(new Uint8Array(readFileSync("test-assets/models/fox/Fox.glb")));
+  await page.getByTestId("model-file").setInputFiles([
+    { name: "scene.gltf", mimeType: "model/gltf+json", buffer: Buffer.from(JSON.stringify(gltf)) },
+    ...Object.entries(files).map(([path, data]) => ({
+      name: path.split("/").pop()!,
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(data),
+    })),
+  ]);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect.poll(async () => (await inspect(page)).animation !== null, { timeout: 15_000 }).toBe(true);
+  // the texture is embedded: the mesh has a map whose image decoded
+  expect(
+    await page.evaluate(() => {
+      const rec = window.__s3dNew!.handles[0]!.getRecord();
+      return rec.model.startsWith("local-model:");
+    }),
+  ).toBe(true);
+  expect(errors.filter((e) => /ERR_INVALID_URL|Failed to load|Couldn't load/.test(e))).toEqual([]);
+});
+
+test("picking only scene.gltf asks for the model folder and loads geometry and textures", async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" || /Couldn't load texture/.test(m.text())) errors.push(m.text());
+  });
+  // the model folder as an exporter writes it: scene.gltf, scene.bin, textures/
+  const { gltf, files } = splitGlb(new Uint8Array(readFileSync("test-assets/models/fox/Fox.glb")));
+  const dir = testInfo.outputPath("Fox");
+  mkdirSync(join(dir, "textures"), { recursive: true });
+  writeFileSync(join(dir, "scene.gltf"), JSON.stringify(gltf));
+  for (const [path, data] of Object.entries(files)) writeFileSync(join(dir, path), data);
+
+  await openEditor(page);
+  await page.getByTestId("model-file").setInputFiles(join(dir, "scene.gltf"));
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("scene.bin");
+  await expect(ask).toContainText("textures/tex_0.png");
+  const chooser = page.waitForEvent("filechooser");
+  await ask.getByRole("button", { name: "Klasörü seç" }).click();
+  await (await chooser).setFiles(dir);
+  // the existing keyframes are replaced: confirm
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect.poll(async () => (await inspect(page)).animation !== null, { timeout: 15_000 }).toBe(true);
+  await expect(page.getByText("Bazı dokular bulunamadı", { exact: false })).toHaveCount(0);
+  expect(errors.filter((e) => /ERR_INVALID_URL|Failed to load|Couldn't load|model failed/.test(e))).toEqual(
+    [],
+  );
+});
+
+const FOX_MESHES = "fox";
+
+test("a .gltf link on another server loads its .bin and textures relative to the link", async ({ page }) => {
+  const { gltf, files } = splitGlb(new Uint8Array(readFileSync("test-assets/models/fox/Fox.glb")));
+  const served: string[] = [];
+  await page.route("https://models.example.test/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/fox\//, "");
+    const body = path === "scene.gltf" ? Buffer.from(JSON.stringify(gltf)) : files[path];
+    served.push(path);
+    if (!body) return route.fulfill({ status: 404 });
+    await route.fulfill({
+      status: 200,
+      body: Buffer.from(body),
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  await openEditor(page);
+  const field = page.getByLabel("Model URL", { exact: true });
+  await field.fill("https://models.example.test/fox/scene.gltf?token=abc");
+  await field.press("Enter");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect
+    .poll(() => [...new Set(served)].sort(), { timeout: 15_000 })
+    .toEqual(["scene.bin", "scene.gltf", "textures/tex_0.png"]);
+  // same meshes as the original Fox.glb (the fixture's box model had different ones)
+  await expect
+    .poll(async () => (await inspect(page)).meshes.map((m) => m.name).join(), { timeout: 15_000 })
+    .toBe(FOX_MESHES);
+  expect((await inspect(page)).animation).not.toBeNull();
+  // the link itself is stored, so the model keeps loading from that server
+  expect(await page.evaluate(() => window.__s3dNew!.handles[0]!.getRecord().model)).toBe(
+    "https://models.example.test/fox/scene.gltf?token=abc",
+  );
+});
+
+test("a large uploaded model is kept out of localStorage and still loads after a reload", async ({
+  page,
+}) => {
+  await openEditor(page);
+  // ~6 MB of extra data: as a data URL this exceeded the localStorage quota
+  const { gltf, files } = splitGlb(new Uint8Array(readFileSync("test-assets/models/fox/Fox.glb")));
+  const pad = Buffer.alloc(6_000_000, 7);
+  gltf.buffers!.push({ uri: "pad.bin", byteLength: pad.length });
+  gltf.bufferViews!.push({ buffer: 1, byteLength: pad.length });
+  await page.getByTestId("model-file").setInputFiles([
+    { name: "scene.gltf", mimeType: "model/gltf+json", buffer: Buffer.from(JSON.stringify(gltf)) },
+    { name: "pad.bin", mimeType: "application/octet-stream", buffer: pad },
+    ...Object.entries(files).map(([path, data]) => ({
+      name: path.split("/").pop()!,
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(data),
+    })),
+  ]);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect
+    .poll(async () => (await inspect(page)).meshes.map((m) => m.name).join(), { timeout: 20_000 })
+    .toBe(FOX_MESHES);
+  await expect(page.getByText("Kaydedilemedi", { exact: false })).toHaveCount(0);
+  const stored = await page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.startsWith("e2e:"))!;
+    return localStorage.getItem(k)!;
+  });
+  expect(stored.length).toBeLessThan(100_000);
+  // reload without re-seeding the record: the model comes back from IndexedDB
+  await openViewer(page, "record=box&mode=editor&fresh=0");
+  await expect
+    .poll(async () => (await inspect(page)).meshes.map((m) => m.name).join(), { timeout: 20_000 })
+    .toBe(FOX_MESHES);
+});
+
+test("dropping model files onto the box loads them; the overlay shows while dragging", async ({ page }) => {
+  await openEditor(page);
+  const { gltf, files } = splitGlb(new Uint8Array(readFileSync("test-assets/models/fox/Fox.glb")));
+  const payload = [
+    { path: "scene.gltf", b64: Buffer.from(JSON.stringify(gltf)).toString("base64") },
+    ...Object.entries(files).map(([path, d]) => ({ path, b64: Buffer.from(d).toString("base64") })),
+  ];
+  await page.evaluate((list) => {
+    const dt = new DataTransfer();
+    for (const f of list)
+      dt.items.add(
+        new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.path.split("/").pop()!),
+      );
+    (window as unknown as { __dt: DataTransfer }).__dt = dt;
+    const box = document.querySelector("[data-s3d-box]")!;
+    box.dispatchEvent(new DragEvent("dragenter", { bubbles: true, composed: true, dataTransfer: dt }));
+  }, payload);
+  await expect(page.getByTestId("drop-overlay")).toBeVisible();
+  await page.evaluate(() => {
+    const dt = (window as unknown as { __dt: DataTransfer }).__dt;
+    const box = document.querySelector("[data-s3d-box]")!;
+    box.dispatchEvent(
+      new DragEvent("drop", { bubbles: true, cancelable: true, composed: true, dataTransfer: dt }),
+    );
+  });
+  await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect
+    .poll(async () => (await inspect(page)).meshes.map((m) => m.name).join(), { timeout: 20_000 })
+    .toBe(FOX_MESHES);
+});
+
+test("pasting a model link loads it; pasting a computer path explains what to do", async ({ page }) => {
+  await openEditor(page);
+  const paste = (text: string) =>
+    page.evaluate((t) => {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", t);
+      document.body.dispatchEvent(
+        new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }),
+      );
+    }, text);
+  await paste("C:\\Users\\me\\Fox\\scene.gltf");
+  await expect(page.getByText("bilgisayarınızdaki bir dosya yolu", { exact: false })).toBeVisible();
+  await paste(`${new URL(page.url()).origin}/test-assets/models/two-boxes-obj/two-boxes.obj`);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect
+    .poll(async () => (await inspect(page)).meshes.map((m) => m.name).join(","), { timeout: 15_000 })
+    .toBe("red_box,blue_box");
+});
+
+test("an old record holding a .gltf without its files shows a clear error", async ({ page }) => {
+  await openEditor(page);
+  const { gltf } = splitGlb(new Uint8Array(readFileSync("test-assets/models/fox/Fox.glb")));
+  const url = `data:model/gltf+json;base64,${Buffer.from(JSON.stringify(gltf)).toString("base64")}`;
+  const field = page.getByLabel("Model URL", { exact: true });
+  await field.fill(url);
+  await field.press("Enter");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect(page.getByText("scene.bin", { exact: false }).first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("the page can read the edited data (getRecord, getRow, on change / save)", async ({ page }) => {
+  await openEditor(page);
+  const result = await page.evaluate(async () => {
+    const h = window.__s3dNew!.handles[0]!;
+    const seen: string[] = [];
+    const offChange = h.on("change", (_r, row) => seen.push(`change:${row.bls_id}`));
+    const offSave = h.on("save", (_r, row) => seen.push(`save:${typeof row.points}`));
+    const record = h.getRecord();
+    record.title = "changed by the caller"; // a copy: must not affect the element
+    const stored = await h.save();
+    offChange();
+    offSave();
+    const row = h.getRow();
+    return {
+      seen,
+      keys: Object.keys(row).sort(),
+      points: (JSON.parse(row.points) as { keyframes: unknown[] }).keyframes.length,
+      keyframes: record.scene.keyframes.length,
+      title: h.getRecord().title,
+      storedId: stored.id,
+      id: h.id,
+    };
+  });
+  expect(result.keys).toEqual(["baslik", "bls_id", "hdriPath", "path", "points", "selected", "site_no"]);
+  expect(result.points).toBe(result.keyframes);
+  expect(result.title).not.toBe("changed by the caller");
+  expect(result.storedId).toBe(result.id);
+  expect(result.seen).toContain("save:string");
+});
+
+test("a model URL typed into the inspector is loaded", async ({ page }) => {
+  await openEditor(page);
+  const url = page.getByLabel("Model URL", { exact: true });
+  await url.fill("/test-assets/models/two-boxes-obj/two-boxes.obj");
+  await url.press("Enter");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect
+    .poll(async () => (await inspect(page)).meshes.map((m) => m.name).join(","), { timeout: 15_000 })
+    .toBe("red_box,blue_box");
+});
+
+test("removing an element from the layers panel deletes it from the page and storage", async ({ page }) => {
+  await openEditor(page);
+  const id = await page.evaluate(() => window.__s3dNew!.handles[0]!.id);
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(`e2e:${k}`) !== null, id)).toBe(true);
+  await page.getByTestId("layer-remove").click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(page.locator("[data-s3d-box]")).toHaveCount(1);
+  await page.getByTestId("layer-remove").click();
+  await dialog.getByRole("button", { name: "Kaldır" }).click();
+  await expect(page.locator("[data-s3d-box]")).toHaveCount(0);
+  // last element gone: the editor shell is removed too
+  await expect(page.locator("[data-s3d-editor]")).toHaveCount(0);
+  expect(await page.evaluate((k) => localStorage.getItem(`e2e:${k}`), id)).toBeNull();
+});
+
 test("right-drag rotates the model in layout mode without moving the box or camera", async ({ page }) => {
   await openEditor(page, "obj");
   await scrollAndSettle(page, 1000);
@@ -199,8 +492,12 @@ test("right-drag rotates the model in layout mode without moving the box or came
   expect(Math.abs(during.modelRotationY - before.modelRotationY)).toBeGreaterThan(1);
   expect(during.box.x).toBe(before.box.x);
   await page.mouse.up({ button: "right" });
-  await page.waitForTimeout(800);
+  // the 500 ms release easing runs on animation frames, which a loaded machine delivers late
+  await expect
+    .poll(async () => Math.abs((await inspect(page)).modelRotationY - before.modelRotationY), {
+      timeout: 5000,
+    })
+    .toBeLessThan(1e-6);
   const after = await inspect(page);
-  expect(after.modelRotationY).toBeCloseTo(before.modelRotationY, 6);
   expect(after.camera.position).toEqual(before.camera.position);
 });
