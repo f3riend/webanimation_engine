@@ -24,6 +24,7 @@ import {
 import { getLocalModel, isLocalModel } from "./modelStore";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import { SpecGlossPlugin } from "./specGloss";
 
 export type ProgressFn = (fraction: number | null) => void;
 
@@ -186,6 +187,7 @@ export async function loadModel(
   }
 
   const loader = new GLTFLoader();
+  loader.register((parser) => new SpecGlossPlugin(parser));
   const used = new Set(head.extensionsUsed ?? []);
   const paths = { ...DEFAULT_DECODERS, ...opts.decoders };
   const disposers: Array<() => void> = [];
