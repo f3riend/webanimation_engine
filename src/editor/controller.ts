@@ -14,6 +14,8 @@ import {
   ModelPackageError,
   TARGET_TRIANGLES,
   canOptimize,
+  collectEntries,
+  extOf,
   glbTriangles,
   optimizeModel,
   packModel,
@@ -25,6 +27,8 @@ import { indexAtOrBefore } from "../timeline/normalize";
 import { moveKeyframe, patchAt, removeKeyframe } from "../timeline/keyframes";
 import type { AnimationSetting, BoxState, Keyframe, LightingPresetName } from "../types";
 import { BoxChrome } from "./boxChrome";
+import { isUnsupported3d, scanEntries } from "./folderScan";
+import { SHRINK_MAX_SIDE, shouldShrink, shrinkTextures, textureStats } from "./textureShrink";
 import { attachDragResize } from "./dragResize";
 import { transition, type EditorMode, type ModeEvent } from "./modes";
 import type { EditorStore } from "./store";
@@ -37,7 +41,15 @@ export const MODEL_FILE_ACCEPT = MODEL_PACKAGE_ACCEPT;
 /** Extension of a file that can be the main model file (or a zip holding one), else null. */
 export function modelFileExtension(name: string): string | null {
   const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
-  return ["glb", "gltf", "obj", "zip"].includes(ext) ? ext : null;
+  return ["glb", "gltf", "obj", "fbx", "zip"].includes(ext) ? ext : null;
+}
+
+/** Name shown at the top of the folder summary: the picked folder, else the .zip, else the first file. */
+function folderName(files: File[]): string {
+  const rel = files[0]?.webkitRelativePath ?? "";
+  if (rel.includes("/")) return rel.split("/")[0] ?? rel;
+  const zip = files.find((f) => extOf(f.name) === "zip");
+  return (zip ?? files[0])?.name.replace(/\.zip$/i, "") ?? "";
 }
 
 /**
@@ -345,17 +357,33 @@ export class EditorController {
    * Loads a model the user picked from disk: one or more files, a folder, or a .zip. They are packed into
    * one self-contained .glb (see modelPackage.ts), stored through `options.uploadModel`, else as a data URL.
    */
-  async uploadModel(files: File | Iterable<File>): Promise<void> {
+  async uploadModel(files: File | Iterable<File>, opts: { folder?: boolean } = {}): Promise<void> {
     const inst = this.instance;
     const t = inst.t;
     const list = files instanceof File ? [files] : [...files];
-    if (!list.some((f) => modelFileExtension(f.name))) {
+    const zip = list.some((f) => extOf(f.name) === "zip");
+    const models = list.filter((f) => modelFileExtension(f.name) && extOf(f.name) !== "zip").length;
+    const unsupported = list.some((f) => isUnsupported3d(f.name));
+    // a folder or .zip always gets its summary; single files only when it is unclear what to load
+    const summary = opts.folder || zip || models > 1 || (models === 0 && unsupported);
+    if (!summary && models === 0) {
       this.store.toast(t("toast.badModelFile"), "error");
       return;
     }
+    let main: string | undefined;
     let url: string;
     try {
-      const packed = await this.packWithCompanions(list);
+      if (summary) {
+        const report = await scanEntries(await collectEntries(list), folderName(list));
+        if (!report.models.length && !report.unsupported.length) {
+          this.store.toast(t("toast.badModelFile"), "error");
+          return;
+        }
+        const chosen = await this.store.askScan(report);
+        if (!chosen || inst.isDestroyed) return;
+        main = chosen;
+      }
+      const packed = await this.packWithCompanions(list, main);
       if (!packed) return; // the user cancelled
       if (packed.missing.length)
         this.store.toast(
@@ -363,6 +391,8 @@ export class EditorController {
           "error",
         );
       packed.file = await this.offerOptimize(packed.file);
+      // after the simplification: that step exports the GLB again, which would undo smaller textures
+      packed.file = await this.offerShrink(packed.file);
       url = await (inst.options.uploadModel ?? this.defaultModelStore())(packed.file);
     } catch (e) {
       inst.log.error("model upload failed", e);
@@ -384,7 +414,7 @@ export class EditorController {
    * model references files that were not picked (scene.bin, textures/…), the user is asked to pick the
    * model's folder (or the missing files) and the packing is retried with everything together.
    */
-  private async packWithCompanions(first: File[]): Promise<PackedModel | null> {
+  private async packWithCompanions(first: File[], main?: string): Promise<PackedModel | null> {
     const t = this.instance.t;
     let files = first;
     for (;;) {
@@ -392,7 +422,7 @@ export class EditorController {
       let fatal: boolean;
       let packed: PackedModel | null = null;
       try {
-        packed = await packModel(files);
+        packed = await packModel(files, { main });
         missing = packed.missing;
         fatal = false;
       } catch (e) {
@@ -447,6 +477,33 @@ export class EditorController {
     } catch (e) {
       this.instance.log.error("optimize failed", e);
       this.store.toast(t("optimize.failed"), "error");
+      return file;
+    }
+  }
+
+  /** Big textures make the page slow to open: offers to scale them down and store them as WebP. */
+  private async offerShrink(file: File): Promise<File> {
+    const t = this.instance.t;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!shouldShrink(bytes)) return file;
+    const s = textureStats(bytes);
+    const mb = (n: number) =>
+      (n / (1024 * 1024)).toLocaleString(this.instance.options.locale ?? "tr", { maximumFractionDigits: 1 });
+    const ok = await this.store.ask({
+      title: t("shrink.title"),
+      message: t("shrink.message", { n: s.count, mb: mb(s.bytes), px: s.maxSide, max: SHRINK_MAX_SIDE }),
+      confirmLabel: t("shrink.yes"),
+      cancelLabel: t("shrink.no"),
+    });
+    if (!ok) return file;
+    this.store.toast(t("shrink.working"));
+    try {
+      const out = await shrinkTextures(bytes);
+      this.store.toast(t("shrink.done", { before: mb(out.before), after: mb(out.after) }));
+      return new File([out.glb], file.name, { type: "model/gltf-binary" });
+    } catch (e) {
+      this.instance.log.error("texture shrink failed", e);
+      this.store.toast(t("shrink.failed"), "error");
       return file;
     }
   }

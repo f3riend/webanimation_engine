@@ -106,6 +106,20 @@ describe("packModel", () => {
     await expect(packModel([file("a.png", "x")])).rejects.toThrow(/no \.glb/);
   });
 
+  it("packs the model chosen by path when the folder holds several", async () => {
+    const other = encodeGlb({ asset: { version: "2.0", generator: "other" } }, new Uint8Array());
+    const files = [file("model.glb", fox, "m/a/model.glb"), file("model.glb", other, "m/b/model.glb")];
+    const pick = async (main?: string) =>
+      (
+        decodeGlbJson(new Uint8Array(await (await packModel(files, { main })).file.arrayBuffer())) as {
+          asset: { generator?: string };
+        }
+      ).asset.generator;
+    expect(await pick("b/model.glb")).toBe("other");
+    expect(await pick()).not.toBe("other");
+    await expect(packModel(files, { main: "c/x.glb" })).rejects.toThrow(/c\/x\.glb/);
+  });
+
   it("keeps embedded data URI buffers", async () => {
     const bin = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
     const uri = `data:application/octet-stream;base64,${btoa(String.fromCharCode(...bin))}`;

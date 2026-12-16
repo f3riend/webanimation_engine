@@ -57,8 +57,11 @@ async function walk(entry: FileSystemEntry, out: File[]): Promise<void> {
   }
 }
 
-/** Files of a drop, folders expanded. Entries must be taken synchronously inside the event. */
-function dropFiles(dt: DataTransfer): () => Promise<File[]> {
+/**
+ * Files of a drop, folders expanded (`folder`: a folder was among them). Entries must be taken
+ * synchronously inside the event.
+ */
+function dropFiles(dt: DataTransfer): () => Promise<{ files: File[]; folder: boolean }> {
   const entries = [...dt.items]
     .filter((i) => i.kind === "file")
     .map((i) => (typeof i.webkitGetAsEntry === "function" ? i.webkitGetAsEntry() : null));
@@ -68,9 +71,9 @@ function dropFiles(dt: DataTransfer): () => Promise<File[]> {
     if (real.length && real.length === entries.length) {
       const out: File[] = [];
       for (const e of real) await walk(e, out);
-      return out;
+      return { files: out, folder: real.some((e) => e.isDirectory) };
     }
-    return plain;
+    return { files: plain, folder: false };
   };
 }
 
@@ -155,8 +158,8 @@ export function installDropPaste(doc: Document, store: EditorStore): () => void 
       const getFiles = dropFiles(dt);
       const text = dt.getData("text/uri-list") || dt.getData("text/plain");
       void (async () => {
-        const files = await getFiles();
-        if (files.length) await target.uploadModel(files);
+        const { files, folder } = await getFiles();
+        if (files.length) await target.uploadModel(files, { folder });
         else {
           const link = modelLinkFrom(text);
           if (link) await target.setModelUrl(link);

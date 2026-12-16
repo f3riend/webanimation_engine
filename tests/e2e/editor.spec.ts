@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { splitGlb } from "../shared/splitGlb";
+import { toSpecGlossGlb } from "../shared/specGlossGlb";
+import { makePng } from "../shared/png";
 import { inspect, openViewer, scrollAndSettle } from "./helpers";
 
 test.beforeEach(({ page }) => {
@@ -226,11 +228,30 @@ test("uploading a model file loads it and stores it in the record", async ({ pag
   await expect(page.getByLabel("Model", { exact: true }).locator("option:checked")).toHaveText("Fox.glb");
   // files without a model are rejected with a toast and change nothing
   await page.getByTestId("model-file").setInputFiles({
-    name: "scene.fbx",
-    mimeType: "application/octet-stream",
+    name: "notes.txt",
+    mimeType: "text/plain",
     buffer: Buffer.from("x"),
   });
   await expect(page.getByText("Model bulunamadı", { exact: false })).toBeVisible();
+});
+
+test("a model with legacy SpecularGlossiness materials loads with its colour texture", async ({ page }) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => {
+    if (/Unknown extension/.test(m.text())) warnings.push(m.text());
+  });
+  await openEditor(page);
+  const glb = toSpecGlossGlb(new Uint8Array(readFileSync("test-assets/models/fox/Fox.glb")));
+  await page
+    .getByTestId("model-file")
+    .setInputFiles({ name: "bee.glb", mimeType: "model/gltf-binary", buffer: Buffer.from(glb) });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect
+    .poll(async () => (await inspect(page)).meshes.map((m) => m.name).join(","), { timeout: 15_000 })
+    .toBe("fox");
+  // without the plugin GLTFLoader keeps the empty metal/rough block: metalness 1, no colour map
+  expect((await inspect(page)).meshes[0]!.metalness).toBe(0);
+  expect(warnings).toEqual([]);
 });
 
 test("a .gltf with a separate scene.bin and textures/ folder loads with its textures", async ({ page }) => {
@@ -258,6 +279,199 @@ test("a .gltf with a separate scene.bin and textures/ folder loads with its text
     }),
   ).toBe(true);
   expect(errors.filter((e) => /ERR_INVALID_URL|Failed to load|Couldn't load/.test(e))).toEqual([]);
+});
+
+const meshNames = async (page: Page) => (await inspect(page)).meshes.map((m) => m.name).join(",");
+const FOX = "test-assets/models/fox/Fox.glb";
+const BOX = "test-assets/models/box-animated/BoxAnimated.glb";
+
+/** Writes `files` (relative path → source file or text) into a fresh folder under the test output. */
+function makeFolder(dir: string, files: Record<string, string | { from: string }>): string {
+  for (const [rel, src] of Object.entries(files)) {
+    const to = join(dir, rel);
+    mkdirSync(join(to, ".."), { recursive: true });
+    writeFileSync(to, typeof src === "string" ? src : readFileSync(src.from));
+  }
+  return dir;
+}
+
+test("picking a folder shows its summary first, then loads the model", async ({ page }, testInfo) => {
+  const dir = makeFolder(testInfo.outputPath("bee"), {
+    "source/Flying.glb": { from: FOX },
+    "textures/copy.png": "png",
+  });
+  await openEditor(page);
+  await page.getByTestId("model-folder").setInputFiles(dir);
+  const scan = page.getByTestId("scan-dialog");
+  await expect(scan).toBeVisible();
+  await expect(scan).toContainText("bee");
+  await expect(scan).toContainText("Flying.glb");
+  await expect(scan).toContainText("Survey, Walk, Run");
+  await expect(scan).toContainText("copy.png");
+  await scan.getByRole("button", { name: "Yükle" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect.poll(() => meshNames(page), { timeout: 15_000 }).toBe("fox");
+});
+
+test("a folder with two models lets the user choose which one to load", async ({ page }, testInfo) => {
+  const dir = makeFolder(testInfo.outputPath("two"), {
+    "a/model.glb": { from: BOX },
+    "b/model.glb": { from: FOX },
+  });
+  await openEditor(page);
+  await page.getByTestId("model-folder").setInputFiles(dir);
+  const scan = page.getByTestId("scan-dialog");
+  await expect(scan.getByRole("radio")).toHaveCount(2);
+  await expect(scan.getByRole("radio").first()).toBeChecked();
+  await scan.getByRole("radio", { name: "b/model.glb" }).check();
+  await scan.getByRole("button", { name: "Yükle" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect.poll(() => meshNames(page), { timeout: 15_000 }).toBe("fox");
+});
+
+test("cancelling the folder summary changes nothing", async ({ page }, testInfo) => {
+  const dir = makeFolder(testInfo.outputPath("c"), { "m.glb": { from: FOX } });
+  await openEditor(page);
+  const before = await meshNames(page);
+  await page.getByTestId("model-folder").setInputFiles(dir);
+  await page.getByTestId("scan-dialog").getByRole("button", { name: "Vazgeç" }).click();
+  await expect(page.getByTestId("scan-dialog")).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(await meshNames(page)).toBe(before);
+  await expect(page.getByRole("status")).not.toContainText("Model");
+});
+
+test("a single model file loads without a summary; a .blend gets one that explains it", async ({ page }) => {
+  await openEditor(page);
+  await page.getByTestId("model-file").setInputFiles(FOX);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect.poll(() => meshNames(page), { timeout: 15_000 }).toBe("fox");
+  await expect(page.getByTestId("scan-dialog")).toHaveCount(0);
+
+  await page
+    .getByTestId("model-file")
+    .setInputFiles({ name: "bee.blend", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  const scan = page.getByTestId("scan-dialog");
+  await expect(scan).toContainText("bee.blend");
+  await expect(scan).toContainText(".glb");
+  await expect(scan.getByRole("button", { name: "Yükle" })).toBeDisabled();
+  await scan.getByRole("button", { name: "Vazgeç" }).click();
+  expect(await meshNames(page)).toBe("fox");
+});
+
+test("an .fbx folder loads with its animation and texture", async ({ page }) => {
+  await openEditor(page);
+  await page.getByTestId("model-folder").setInputFiles("test-assets/models/quad-fbx");
+  const scan = page.getByTestId("scan-dialog");
+  await expect(scan).toContainText("quad.fbx");
+  await expect(scan).toContainText("bounce");
+  await scan.getByRole("button", { name: "Yükle" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect.poll(() => meshNames(page), { timeout: 15_000 }).toBe("fbx_quad");
+  // the animation survived the conversion: the inspector offers its clip
+  await expect(page.getByLabel("Klip", { exact: true }).locator("option")).toHaveText(["bounce"]);
+  await expect(page.getByText("Bazı dokular bulunamadı", { exact: false })).toHaveCount(0);
+});
+
+test("an .fbx picked alone asks for the folder that holds its texture", async ({ page }) => {
+  await openEditor(page);
+  await page.getByTestId("model-file").setInputFiles("test-assets/models/quad-fbx/quad.fbx");
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("checker.png");
+  await ask.getByRole("button", { name: "Dokusuz devam et" }).click();
+  // exact: "Dokusuz devam et" also contains "devam et" and stays on screen for one more frame
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et", exact: true }).click();
+  await expect.poll(() => meshNames(page), { timeout: 15_000 }).toBe("fbx_quad");
+  await expect(page.getByText("Bazı dokular bulunamadı", { exact: false })).toContainText("checker.png");
+});
+
+test("oversized textures are offered to be shrunk to WebP before the model is stored", async ({ page }) => {
+  await openEditor(page);
+  const { gltf, files } = splitGlb(new Uint8Array(readFileSync(FOX)));
+  await page.getByTestId("model-file").setInputFiles([
+    { name: "scene.gltf", mimeType: "model/gltf+json", buffer: Buffer.from(JSON.stringify(gltf)) },
+    { name: "scene.bin", mimeType: "application/octet-stream", buffer: Buffer.from(files["scene.bin"]!) },
+    { name: "tex_0.png", mimeType: "image/png", buffer: makePng(2500, 2500) },
+  ]);
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Dokular büyük");
+  await expect(ask).toContainText("2500");
+  await ask.getByRole("button", { name: "Küçült (önerilen)" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et", exact: true }).click();
+  await expect.poll(() => meshNames(page), { timeout: 20_000 }).toBe("fox");
+  await expect(page.getByText("Dokular küçültüldü", { exact: false })).toBeVisible();
+  // the stored GLB carries a WebP texture of at most 2048 px
+  const stored = await page.evaluate(async () => {
+    const ref = window.__s3dNew!.handles[0]!.getRecord().model;
+    // served by the Vite dev server; a variable keeps TypeScript from resolving the browser path
+    const storeModule = "/src/runtime/modelStore.ts";
+    const { getLocalModel } = (await import(/* @vite-ignore */ storeModule)) as {
+      getLocalModel: (r: string) => Promise<Blob>;
+    };
+    const glb = new Uint8Array(await (await getLocalModel(ref)).arrayBuffer());
+    const len = new DataView(glb.buffer).getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + len))) as {
+      images: Array<{ mimeType: string; bufferView: number }>;
+      bufferViews: Array<{ byteOffset?: number; byteLength: number }>;
+      extensionsRequired?: string[];
+    };
+    const v = json.bufferViews[json.images[0]!.bufferView]!;
+    const bin = glb.subarray(20 + len + 8);
+    const img = new Blob([bin.slice(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength)], {
+      type: json.images[0]!.mimeType,
+    });
+    const bmp = await createImageBitmap(img);
+    return { mime: json.images[0]!.mimeType, required: json.extensionsRequired, side: bmp.width };
+  });
+  expect(stored).toEqual({ mime: "image/webp", required: ["EXT_texture_webp"], side: 2048 });
+});
+
+test("a folder with only images says no model was found", async ({ page }, testInfo) => {
+  const dir = makeFolder(testInfo.outputPath("img"), { "textures/a.png": "png" });
+  await openEditor(page);
+  await page.getByTestId("model-folder").setInputFiles(dir);
+  await expect(page.getByText("Model bulunamadı", { exact: false })).toBeVisible();
+  await expect(page.getByTestId("scan-dialog")).toHaveCount(0);
+});
+
+test("the inspector's folder button opens a folder picker, not a file picker", async ({ page }) => {
+  await openEditor(page);
+  // Preact assigns props as DOM properties: webkitdirectory="" would become false (a plain file picker)
+  expect(
+    await page.getByTestId("model-folder").evaluate((el) => (el as HTMLInputElement).webkitdirectory),
+  ).toBe(true);
+  expect(await page.getByTestId("model-folder").evaluate((el) => (el as HTMLInputElement).multiple)).toBe(
+    true,
+  );
+});
+
+test("textures in a separate folder are asked for after the model folder and then embedded", async ({
+  page,
+}, testInfo) => {
+  // Fox/scene.gltf + scene.bin, its textures in a sibling folder the model folder does not contain
+  const { gltf, files } = splitGlb(new Uint8Array(readFileSync("test-assets/models/fox/Fox.glb")));
+  const modelDir = testInfo.outputPath("Fox");
+  const texDir = testInfo.outputPath("FoxTextures");
+  mkdirSync(modelDir, { recursive: true });
+  mkdirSync(texDir, { recursive: true });
+  writeFileSync(join(modelDir, "scene.gltf"), JSON.stringify(gltf));
+  for (const [path, data] of Object.entries(files))
+    writeFileSync(join(path.startsWith("textures/") ? texDir : modelDir, path.split("/").pop()!), data);
+
+  await openEditor(page);
+  await page.getByTestId("model-folder").setInputFiles(modelDir);
+  // the summary already names the textures the folder lacks
+  const scan = page.getByTestId("scan-dialog");
+  await expect(scan).toContainText("textures/tex_0.png");
+  await scan.getByRole("button", { name: "Yükle" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("textures/tex_0.png");
+  const chooser = page.waitForEvent("filechooser");
+  await ask.getByRole("button", { name: "Klasörü seç" }).click();
+  await (await chooser).setFiles(texDir);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et" }).click();
+  await expect.poll(async () => (await inspect(page)).animation !== null, { timeout: 15_000 }).toBe(true);
+  await expect(page.getByText("Bazı dokular bulunamadı", { exact: false })).toHaveCount(0);
 });
 
 test("picking only scene.gltf asks for the model folder and loads geometry and textures", async ({

@@ -18,7 +18,7 @@ function ModelUpload(p: { c: EditorController }) {
     const el = e.currentTarget as HTMLInputElement;
     const picked = el.files ? [...el.files] : [];
     el.value = ""; // picking the same files again must fire change again
-    if (picked.length) void p.c.uploadModel(picked);
+    if (picked.length) void p.c.uploadModel(picked, { folder: el === folder.current });
   };
   return (
     <FieldRow label={t("field.modelUpload")}>
@@ -34,8 +34,10 @@ function ModelUpload(p: { c: EditorController }) {
       <input
         ref={folder}
         type="file"
-        // non-standard but supported by every current browser
-        {...{ webkitdirectory: "", directory: "" }}
+        multiple
+        // Preact sets these as DOM properties, so the value must be `true`: "" would turn the folder
+        // picker into a plain file picker (non-standard attribute, supported by every current browser)
+        {...{ webkitdirectory: true }}
         class="hidden"
         data-testid="model-folder"
         onChange={onChange}

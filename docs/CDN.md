@@ -52,11 +52,15 @@ Sayfayı bir sunucudan açın (`npx serve .` gibi); `file://` ile ES modüller �
 
 Özellikler panelinin **Konum & Boyut** bölümünde üç yol vardır:
 
-| Yol               | Açıklama                                                                                     |
-| ----------------- | -------------------------------------------------------------------------------------------- |
-| Model listesi     | `models: [{ name, path }]` seçeneğiyle verdiğiniz hazır modeller                             |
-| **Model URL**     | Herhangi bir `.glb` / `.gltf` / `.obj` adresi (sunucu CORS izni vermeli)                     |
-| **Kendi modelin** | Diskten: `.glb`; `.bin` ve dokularıyla `.gltf`; `.mtl` ve dokularıyla `.obj`; klasör; `.zip` |
+| Yol               | Açıklama                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Model listesi     | `models: [{ name, path }]` seçeneğiyle verdiğiniz hazır modeller                                                 |
+| **Model URL**     | Herhangi bir `.glb` / `.gltf` / `.obj` adresi (sunucu CORS izni vermeli)                                         |
+| **Kendi modelin** | Diskten: `.glb`; `.bin` ve dokularıyla `.gltf`; `.mtl` ve dokularıyla `.obj`; dokularıyla `.fbx`; klasör; `.zip` |
+
+Klasör veya `.zip` seçildiğinde önce bir özet açılır: 4 seviyeye kadar dosya ağacı, bulunan modeller, animasyonları,
+dokuları, eksik ve desteklenmeyen dosyalar. Birden fazla model varsa hangisinin yükleneceği seçilir. Dokular
+2048 pikseli ya da toplamda 4 MB'ı aşarsa editör küçültüp WebP'ye çevirmeyi önerir.
 
 Seçilen dosyalar tarayıcıda **tek bir `.glb`** dosyasına paketlenir (geometri ve dokular gömülü), böylece
 `scene.bin` / `textures/...` gibi yan dosyalar kaybolmaz. Bu `.glb` varsayılan olarak kayda **data URL** olarak gömülür. Bu, küçük modeller ve demolar için

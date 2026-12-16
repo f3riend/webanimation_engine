@@ -87,9 +87,13 @@ await el.save(); // save now instead of waiting for the debounce
 ### Models
 
 glTF (`.glb`, `.gltf` with external or embedded resources, Draco / Meshopt / KTX2 compressed) and OBJ (+ MTL)
-are loaded from URLs. Editor uploads accept a single file, several files (a `.gltf` with its `.bin` and textures,
-an `.obj` with its `.mtl` and textures), a folder or a `.zip`; they are packed in the browser into **one
+are loaded from URLs; legacy `KHR_materials_pbrSpecularGlossiness` materials are converted approximately. Editor
+uploads accept a single file, several files (a `.gltf` with its `.bin` and textures, an `.obj` with its `.mtl` and
+textures, an `.fbx` with its textures), a folder or a `.zip`; they are packed in the browser into **one
 self-contained `.glb`** before `uploadModel` receives them, so a stored model never depends on companion files.
+A picked folder or `.zip` first shows a summary (tree up to 4 levels, models with their animations and textures,
+missing and unsupported files) and lets the user choose when it holds several models. Textures above 2048 px or
+4 MB in total can be scaled down and stored as WebP (`EXT_texture_webp`) before the model is saved.
 Models can also be dropped onto the page (files, folders, links) or pasted as a link (Ctrl+V). Without
 `uploadModel`, records kept in `LocalStorageAdapter` reference the GLB in IndexedDB (`local-model:…`), because
 localStorage holds only ~5 MB; other adapters get a data URL. GitHub `blob` and Dropbox share links are turned

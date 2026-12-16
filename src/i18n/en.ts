@@ -98,9 +98,33 @@ export const en: Record<MessageKey, string> = {
   "optimize.working": "Simplifying the model…",
   "optimize.done": "Model simplified: %{before}k → %{after}k triangles",
   "optimize.failed": "Could not simplify the model; using it as is",
+  "shrink.title": "Large textures",
+  "shrink.message":
+    "This model has %{n} texture(s), %{mb} MB in total, the largest %{px} pixels. Scale them down to at most %{max} pixels and store them as WebP so the page opens faster?",
+  "shrink.yes": "Shrink (recommended)",
+  "shrink.no": "Keep as is",
+  "shrink.working": "Shrinking textures…",
+  "shrink.done": "Textures shrunk: %{before} MB → %{after} MB",
+  "shrink.failed": "Could not shrink the textures, using them as they are",
   "toast.missingTextures": "Some textures were not found and were left blank: %{files}",
   "toast.missingFiles":
     "files referenced by the model are missing (%{files}). Select them too, or the whole folder / a .zip.",
+  "scan.title": "Found in the folder",
+  "scan.load": "Load",
+  "scan.choose": "There is more than one model. Which one should be loaded?",
+  "scan.animations": "%{n} animation(s) (%{names})",
+  "scan.noAnimations": "no animations",
+  "scan.textures": "%{n} texture(s)",
+  "scan.missing": "%{n} file(s) missing",
+  "scan.noModel": "There is no model that can be loaded. Supported formats: .glb, .gltf, .obj.",
+  "scan.unsupported":
+    "These files are not supported: %{files}. Export them as .glb from a program such as Blender.",
+  "scan.missingFiles": "%{model} uses these files but they are not in the folder: %{files}",
+  "scan.specGloss":
+    "%{model} uses a legacy material format (SpecularGlossiness); its textures are converted approximately.",
+  "scan.unusedImages":
+    "%{n} image(s) are not used by any model (the textures are probably inside the model).",
+  "scan.skippedDeep": "%{n} file(s) deeper than 4 levels are not listed.",
   "toast.uploadError": "Could not load the model: %{msg}",
   "a11y.editor": "3D animation editor",
   "a11y.resize": "Resize (%{dir})",

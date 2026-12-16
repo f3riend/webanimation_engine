@@ -96,9 +96,33 @@ export const tr = {
   "optimize.working": "Model sadeleştiriliyor…",
   "optimize.done": "Model sadeleştirildi: %{before} bin → %{after} bin üçgen",
   "optimize.failed": "Model sadeleştirilemedi, olduğu gibi kullanılıyor",
+  "shrink.title": "Dokular büyük",
+  "shrink.message":
+    "Bu modelin %{n} dokusu toplam %{mb} MB, en büyüğü %{px} piksel. Sayfanın hızlı açılması için en fazla %{max} piksele küçültülüp WebP'ye çevrilsin mi?",
+  "shrink.yes": "Küçült (önerilen)",
+  "shrink.no": "Olduğu gibi kullan",
+  "shrink.working": "Dokular küçültülüyor…",
+  "shrink.done": "Dokular küçültüldü: %{before} MB → %{after} MB",
+  "shrink.failed": "Dokular küçültülemedi, olduğu gibi kullanılıyor",
   "toast.missingTextures": "Bazı dokular bulunamadı, boş bırakıldı: %{files}",
   "toast.missingFiles":
     "modelin kullandığı dosyalar eksik (%{files}). Onları da seçin ya da klasörün tamamını / bir .zip seçin.",
+  "scan.title": "Klasörde bulunanlar",
+  "scan.load": "Yükle",
+  "scan.choose": "Birden fazla model var. Hangisi yüklensin?",
+  "scan.animations": "%{n} animasyon (%{names})",
+  "scan.noAnimations": "animasyon yok",
+  "scan.textures": "%{n} doku",
+  "scan.missing": "%{n} dosya eksik",
+  "scan.noModel": "Yüklenebilecek bir model yok. Desteklenen biçimler: .glb, .gltf, .obj.",
+  "scan.unsupported":
+    "Bu dosyalar desteklenmiyor: %{files}. Blender gibi bir programda .glb olarak dışa aktarın.",
+  "scan.missingFiles": "%{model} şu dosyaları kullanıyor ama klasörde yok: %{files}",
+  "scan.specGloss":
+    "%{model} eski bir malzeme biçimi (SpecularGlossiness) kullanıyor; dokuları yaklaşık olarak çevrilecek.",
+  "scan.unusedImages":
+    "%{n} görsel hiçbir model tarafından kullanılmıyor (dokular büyük ihtimalle modelin içinde).",
+  "scan.skippedDeep": "4 seviyeden derindeki %{n} dosya listelenmedi.",
   "toast.uploadError": "Model yüklenemedi: %{msg}",
   "a11y.editor": "3D animasyon editörü",
   "a11y.resize": "Boyutlandır (%{dir})",

@@ -1,4 +1,6 @@
 import type { ConfirmState, ToastItem } from "../ui/Feedback";
+import type { ScanState } from "../ui/ScanDialog";
+import type { ScanReport } from "./folderScan";
 import type { EditorController } from "./controller";
 
 /** Editor-wide state shared by all elements on the page. Renders are coalesced to one per frame. */
@@ -7,6 +9,8 @@ export class EditorStore {
   selectedId: string | null = null;
   toasts: ToastItem[] = [];
   confirm: ConfirmState | null = null;
+  /** folder summary waiting for the user (see ScanDialog) */
+  scan: ScanState | null = null;
   /** id of the element a model is being dragged onto (drop overlay), null when nothing is dragged */
   dropTarget: string | null = null;
   version = 0;
@@ -49,6 +53,21 @@ export class EditorStore {
   dismiss(id: number): void {
     this.toasts = this.toasts.filter((t) => t.id !== id);
     this.notify();
+  }
+
+  /** Shows the folder summary; resolves with the chosen model path, or null when cancelled. */
+  askScan(report: ScanReport): Promise<string | null> {
+    return new Promise((resolve) => {
+      this.scan = {
+        report,
+        resolve: (path) => {
+          this.scan = null;
+          this.notify();
+          resolve(path);
+        },
+      };
+      this.notify();
+    });
   }
 
   ask(opts: Omit<ConfirmState, "resolve">): Promise<boolean> {

@@ -32,14 +32,14 @@ export class ModelPackageError extends Error {
 
 /** What the upload input accepts. */
 export const MODEL_PACKAGE_ACCEPT =
-  ".glb,.gltf,.obj,.mtl,.bin,.zip,.png,.jpg,.jpeg,.webp,.avif,.gif,.bmp,.ktx2,image/*";
+  ".glb,.gltf,.obj,.mtl,.fbx,.bin,.zip,.png,.jpg,.jpeg,.webp,.avif,.gif,.bmp,.ktx2,image/*";
 
-const MAIN_EXT = ["glb", "gltf", "obj"] as const;
-type MainExt = (typeof MAIN_EXT)[number];
+export const MAIN_EXT = ["glb", "gltf", "obj", "fbx"] as const;
+export type MainExt = (typeof MAIN_EXT)[number];
 
-const extOf = (name: string): string => /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+export const extOf = (name: string): string => /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
 
-const MIME_BY_EXT: Record<string, string> = {
+export const MIME_BY_EXT: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -184,9 +184,11 @@ export function pickFiles(doc: Document): Promise<File[]> {
  * Builds a self-contained GLB from the picked files. Throws `ModelPackageError` when no model file is
  * present or a geometry buffer is missing; missing textures only produce a warning (`missing`).
  */
-export async function packModel(files: Iterable<File>): Promise<PackedModel> {
+export async function packModel(files: Iterable<File>, opts: { main?: string } = {}): Promise<PackedModel> {
   const set = new FileSet(await collectEntries(files));
-  const main = set.main();
+  // `main`: the model the user chose in the folder summary (a path relative to the picked folder)
+  const main = opts.main ? (set.entries.find((e) => e.path === opts.main) ?? null) : set.main();
+  if (opts.main && !main) throw new ModelPackageError(`${opts.main}: not among the picked files`);
   if (!main) throw new ModelPackageError("no .glb, .gltf or .obj file");
   const ext = extOf(main.path) as MainExt;
   const base = (main.path.split("/").pop() ?? "model").replace(/\.[^.]+$/, "") || "model";
@@ -203,7 +205,7 @@ export async function packModel(files: Iterable<File>): Promise<PackedModel> {
     const { glb, missing } = await gltfToGlb(await main.data.text(), main.path, set);
     return out(glb, missing);
   }
-  const { glb, missing } = await objToGlb(main, set);
+  const { glb, missing } = ext === "fbx" ? await fbxToGlb(main, set) : await objToGlb(main, set);
   return out(glb, missing);
 }
 
@@ -440,6 +442,36 @@ async function objToGlb(main: PackageEntry, set: FileSet): Promise<{ glb: ArrayB
     // ~2.5× smaller and cheaper to draw
     await optimizeScene(root, {});
     return { glb: await exportGlb(root, []), missing };
+  } finally {
+    for (const u of blobUrls) URL.revokeObjectURL(u);
+  }
+}
+
+// ------------------------------------------------------------------ FBX → GLB
+
+async function fbxToGlb(main: PackageEntry, set: FileSet): Promise<{ glb: ArrayBuffer; missing: string[] }> {
+  const { parseFbx, toStandardMaterials } = await import("./fbx");
+  const blobUrls: string[] = [];
+  try {
+    let fbx;
+    try {
+      fbx = await parseFbx(
+        await main.data.arrayBuffer(),
+        (name) => {
+          const hit = set.find(name, main.path);
+          if (!hit) return null;
+          const u = URL.createObjectURL(hit.data);
+          blobUrls.push(u);
+          return u;
+        },
+        { wait: true },
+      );
+    } catch (e) {
+      throw new ModelPackageError(`${main.path}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    toStandardMaterials(fbx.root);
+    await optimizeScene(fbx.root, {});
+    return { glb: await exportGlb(fbx.root, fbx.clips), missing: fbx.missing };
   } finally {
     for (const u of blobUrls) URL.revokeObjectURL(u);
   }

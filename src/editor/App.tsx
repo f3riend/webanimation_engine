@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { ConfirmDialog, Toasts } from "../ui/Feedback";
+import { ScanDialog } from "../ui/ScanDialog";
 import { Inspector } from "./inspector/Inspector";
 import { LayersPanel, MeshList, Toolbar } from "./panels";
 import type { EditorStore } from "./store";
@@ -41,6 +42,7 @@ export function App(p: { store: EditorStore }) {
       <TimelineBar c={c} />
       <Toasts items={store.toasts} closeLabel={t("toast.close")} onClose={(id) => store.dismiss(id)} />
       <ConfirmDialog state={store.confirm} />
+      <ScanDialog state={store.scan} t={t} />
       {store.dropTarget !== null && (
         <div
           data-testid="drop-overlay"
