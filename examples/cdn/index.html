@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AllInOne3D – CDN örneği</title>
+    <link rel="icon" href="data:," />
     <style>
       body {
         margin: 0;
@@ -20,49 +21,121 @@
         position: fixed;
         top: 0;
         right: 0;
+        display: flex;
+        gap: 1rem;
         padding: 0.75rem 1rem;
         z-index: 5;
       }
-      a {
+      a,
+      button.link {
         color: #9cf;
+        background: none;
+        border: 0;
+        font: inherit;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+      #json {
+        position: fixed;
+        left: 1rem;
+        bottom: 1rem;
+        width: min(28rem, 40vw);
+        max-height: 40vh;
+        overflow: auto;
+        margin: 0;
+        padding: 0.75rem;
+        border-radius: 8px;
+        background: rgb(0 0 0 / 0.75);
+        color: #cfc;
+        font-size: 11px;
+        z-index: 5;
+      }
+      #json[hidden] {
+        display: none;
       }
     </style>
-    <!-- Kütüphane adresini TEK yerden değiştirin (bkz. docs/CDN.md). -->
+    <!-- Kütüphane adresi TEK yerde (bkz. docs/CDN.md). Kurulum gerekmez. -->
     <script type="importmap">
       {
         "imports": {
-          "allinone3d": "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.1/dist/allinone3d.js"
+          "allinone3d": "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.js"
         }
       }
     </script>
   </head>
   <body>
-    <header><a id="mode-link" href="?mode=viewer">Ziyaretçi görünümü</a></header>
+    <header>
+      <a id="mode-link" href="?mode=viewer">Ziyaretçi görünümü</a>
+      <button class="link" id="toggle-json" type="button">JSON'u göster</button>
+      <button class="link" id="reset" type="button">Sıfırla</button>
+    </header>
+    <pre id="json" hidden></pre>
     <section>
       <h1>Scroll'a bağlı 3D</h1>
-      <p>Aşağı kaydırın.</p>
+      <p>
+        Editörde kutuyu taşıyın, çift tıklayıp sahneyi düzenleyin, "Nokta ekle" ile kaydedin. Sonra aşağı
+        kaydırın.
+      </p>
     </section>
     <section><h2>01</h2></section>
     <section><h2>02</h2></section>
     <section><h2>03</h2></section>
 
     <script type="module">
-      import { mount, LocalStorageAdapter } from "allinone3d";
+      import { mount, fileToModelDataUrl } from "allinone3d";
+
+      // ---------------------------------------------------------------------------------------------
+      // VERİTABANI: bu örnekte JSON tarayıcıda (IndexedDB) tutulur, böylece sayfa tek başına çalışır.
+      // Gerçek sitede sadece bu iki fonksiyonu kendi API'nize bağlayın, örneğin:
+      //   const sahneyiOku = (id) => fetch(`/api/sahne/${id}`).then((r) => (r.ok ? r.json() : null));
+      //   const sahneyiKaydet = (id, json) =>
+      //     fetch(`/api/sahne/${id}`, { method: "PUT", body: JSON.stringify(json) }).then((r) => {
+      //       if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      //     });
+      // ---------------------------------------------------------------------------------------------
+      const db = new Promise((resolve, reject) => {
+        const req = indexedDB.open("allinone3d-ornek", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("sahneler");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const islem = async (kip, fn) => {
+        const tx = (await db).transaction("sahneler", kip);
+        const req = fn(tx.objectStore("sahneler"));
+        return new Promise((resolve, reject) => {
+          tx.oncomplete = () => resolve(req.result);
+          tx.onerror = () => reject(tx.error);
+        });
+      };
+      const sahneyiOku = async (id) => (await islem("readonly", (s) => s.get(id))) ?? null;
+      const sahneyiKaydet = (id, json) => islem("readwrite", (s) => s.put(json, id));
+      const sahneyiSil = (id) => islem("readwrite", (s) => s.delete(id));
+
+      // Sayfadaki öğelerin listesi (Katmanlar panelinden eklenir / silinir)
+      const LISTE = "ornek:liste";
+      const listeyiOku = () => JSON.parse(localStorage.getItem(LISTE) ?? '["hero-3d"]');
+      const listeyiYaz = (ids) => localStorage.setItem(LISTE, JSON.stringify(ids));
 
       // ?mode=viewer → ziyaretçinin gördüğü; aksi halde editör
       const mode = new URLSearchParams(location.search).get("mode") === "viewer" ? "viewer" : "editor";
-      document.getElementById("mode-link").href = mode === "viewer" ? "?" : "?mode=viewer";
-      document.getElementById("mode-link").textContent = mode === "viewer" ? "Editör" : "Ziyaretçi görünümü";
+      const link = document.getElementById("mode-link");
+      link.href = mode === "viewer" ? "?" : "?mode=viewer";
+      link.textContent = mode === "viewer" ? "Editör" : "Ziyaretçi görünümü";
 
-      // Sahneler tarayıcıda saklanır. Gerçek sitede HttpAdapter("/kayit.php") kullanın.
-      const storage = new LocalStorageAdapter("ornek:");
+      // Kaydedilen JSON'u canlı göster
+      const panel = document.getElementById("json");
+      const goster = (json) => (panel.textContent = JSON.stringify(json, null, 2));
+      document.getElementById("toggle-json").onclick = (e) => {
+        panel.hidden = !panel.hidden;
+        e.target.textContent = panel.hidden ? "JSON'u göster" : "JSON'u gizle";
+      };
+      document.getElementById("reset").onclick = async () => {
+        localStorage.removeItem(LISTE);
+        await islem("readwrite", (s) => s.clear());
+        location.reload();
+      };
 
-      // Sayfadaki öğelerin listesi (Katmanlar paneli bu listeyi değiştirir)
-      const LIST = "ornek:liste";
-      const readList = () => JSON.parse(localStorage.getItem(LIST) ?? '["hero-3d"]');
-      const writeList = (ids) => localStorage.setItem(LIST, JSON.stringify(ids));
-
-      // Hazır model seçenekleri (kullanıcı ayrıca kendi dosyasını yükleyebilir veya URL girebilir)
+      // Hazır model seçenekleri (kullanıcı ayrıca Model URL girebilir)
       const models = [
         {
           name: "Fox (Khronos örneği)",
@@ -70,24 +143,34 @@
         },
       ];
 
-      async function add(id) {
-        await mount({
+      async function ekle(id) {
+        const el = await mount({
           id,
-          storage,
           mode,
           locale: "tr",
-          model: models[0].path,
+          data: await sahneyiOku(id), // yoksa null → yeni sahne
+          model: models[0].path, // yeni sahnenin başlangıç modeli
           models,
+          onSave: (json) => sahneyiKaydet(id, json), // Promise: editör bekler, hata olursa "Kaydedilemedi"
+          onChange: goster,
+          // Model yükleme: bu örnek modeli JSON'un içine gömer (sunucu gerekmez, JSON büyür).
+          // Gerçek sitede dosyayı kendi sunucunuza yükleyip adresini döndürün:
+          //   uploadModel: async (file) => { …; return "https://site.com/models/x.glb"; },
+          uploadModel: fileToModelDataUrl,
           onAddElement: () => {
-            const next = `el-${Date.now().toString(36)}`;
-            writeList([...readList(), next]);
-            add(next);
+            const yeni = `el-${Date.now().toString(36)}`;
+            listeyiYaz([...listeyiOku(), yeni]);
+            ekle(yeni);
           },
-          onRemoveElement: (removed) => writeList(readList().filter((x) => x !== removed)),
+          onRemoveElement: (silinen) => {
+            listeyiYaz(listeyiOku().filter((x) => x !== silinen));
+            sahneyiSil(silinen);
+          },
         });
+        goster(el.getData());
       }
 
-      for (const id of readList()) await add(id);
+      for (const id of listeyiOku()) await ekle(id);
     </script>
   </body>
 </html>

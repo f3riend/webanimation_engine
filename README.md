@@ -1,117 +1,157 @@
 # AllInOne3D
 
-Scroll-driven 3D for ordinary web pages. Site owners place their own model (glTF/GLB or OBJ + MTL) in a box on
-the page and keyframe it with a visual editor. When visitors scroll, the box's position, size, rotation and
-opacity animate, along with the camera, each mesh's position and material, the light preset and the glTF clip.
+Scroll-driven 3D for ordinary web pages. Site owners place their own 3D model in a box on the page and keyframe
+it with a visual editor. When visitors scroll, the box's position, size, rotation and opacity animate, along with
+the camera, each mesh's position and material, the light preset and the model's animation clip.
 
-- **Viewer**: about 216 kB gzip, including three.js and GSAP. No framework, no global CSS, no global DOM ids.
+- **No install, no backend.** Load it from a CDN with one `<script>`. The editor hands you the scene as
+  **JSON**; you store it wherever you like (your database, a file, a CMS field) and pass it back for visitors.
+- **Viewer**: about 227 kB gzip including three.js and GSAP. No framework, no global CSS, no global DOM ids.
   Each element lives in its own shadow root, and several elements can run on one page.
-- **Editor**: a lazily loaded chunk (about 31 kB gzip) that visitors never download. It uses Preact and Tailwind
-  inside Shadow DOM, so host-page CSS and the editor's CSS cannot affect each other.
-- **Backend-agnostic**: a small `StorageAdapter` interface with localStorage, HTTP (form-encoded, compatible with
-  the existing PHP endpoint) and read-only JSON implementations.
+- **Editor**: a lazily loaded chunk that visitors never download (Preact + Tailwind inside Shadow DOM, so the
+  page's CSS and the editor's cannot affect each other). Turkish and English UI.
+- **Models**: `.glb` / `.gltf` (also Draco, Meshopt, KTX2), `.obj` + `.mtl`; uploads also accept `.fbx`, whole
+  folders and `.zip` files and are packed into one self-contained `.glb` in the browser.
 
-This is a TypeScript rewrite of a 6000-line jQuery/dat.GUI/ScrollSmoother script (kept in `legacy/` for reference).
-Equivalence with the old behaviour is checked numerically against a recorded baseline. See
-[`docs/legacy-behavior.md`](docs/legacy-behavior.md), [`docs/CHANGES.md`](docs/CHANGES.md) and
-[`docs/decisions.md`](docs/decisions.md).
+MIT licensed. Turkish guide: [`docs/CDN.md`](docs/CDN.md) · data format: [`docs/DATA.md`](docs/DATA.md) ·
+roadmap: [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
-## Usage
-
-### ES module (viewer + editor)
+## Quick start (CDN)
 
 ```html
 <script type="module">
-  import { mount, HttpAdapter } from "https://cdn.example.com/allinone3d/allinone3d.js";
+  import { mount } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.js";
 
-  const storage = new HttpAdapter("/database3d.php");
-  await mount({ id: "hero-3d", storage }); // viewer (default)
-
-  // editor for site owners (loads the editor chunk on demand)
-  await mount({
-    id: "hero-3d",
-    storage,
-    mode: "editor",
-    models: [{ name: "Glasses", path: "/models/glasses.glb" }],
-    hdris: [{ name: "Studio", path: "/hdri/studio_1k.hdr" }],
-  });
+  // Visitors: give back the JSON you stored
+  const json = await fetch("/api/scenes/hero-3d").then((r) => (r.ok ? r.json() : null));
+  await mount({ id: "hero-3d", data: json });
 </script>
 ```
+
+The editor page is the same call with `mode: "editor"` and an `onSave` callback:
+
+```js
+await mount({
+  id: "hero-3d",
+  mode: "editor",
+  data: json, // null / omitted for a new scene
+  model: "https://example.com/models/bee.glb", // starting model for a new scene
+  onSave: async (json) => {
+    // Called after edits settle. Store the JSON however you like; throw to show "could not save".
+    const res = await fetch("/api/scenes/hero-3d", { method: "PUT", body: JSON.stringify(json) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  },
+  uploadModel: async (file) => {
+    // Needed for model uploads: store the .glb and return its public URL (see "Models" below).
+    const body = new FormData();
+    body.append("file", file);
+    return (await (await fetch("/api/models", { method: "POST", body })).json()).url;
+  },
+});
+```
+
+Serve the page over HTTP (`npx serve .`); ES modules do not run from `file://`. Always pin a version tag
+(`@v0.2.0`); `@main` may be served stale from the CDN cache.
 
 ### Classic `<script>` (viewer only)
 
 ```html
-<script src="https://cdn.example.com/allinone3d/allinone3d.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.iife.js"></script>
 <script>
-  AllInOne3D.mount({ id: "hero-3d", storage: new AllInOne3D.HttpAdapter("/database3d.php") });
+  fetch("/api/scenes/hero-3d")
+    .then((r) => r.json())
+    .then((json) => AllInOne3D.mount({ id: "hero-3d", data: json }));
 </script>
 ```
 
 IIFE builds cannot split code, so `mode: "editor"` throws a descriptive error in this build.
 
-### Options
+## The data (JSON)
 
-| Option                      | Default               |                                                          |
-| --------------------------- | --------------------- | -------------------------------------------------------- |
-| `id`                        | (required)            | element id (`bls_id`)                                    |
-| `storage`                   | `LocalStorageAdapter` | where the scene is loaded from / saved to                |
-| `mode`                      | `"viewer"`            | `"viewer"` or `"editor"`                                 |
-| `model`, `hdri`             | –                     | used when the record does not exist yet                  |
-| `container`                 | `document.body`       | the box is positioned in this element's coordinate space |
-| `scrub`                     | `0.8`                 | scroll smoothing in seconds (`true` = none)              |
-| `locale`                    | `"tr"`                | `"tr"` or `"en"` (all UI text is in `src/i18n`)          |
-| `models`, `hdris`           | `[]`                  | editor: choices for the model / HDRI selects             |
-| `onAddElement`              | –                     | editor: shows "Add element"; the host decides the new id |
-| `onRemoveElement`           | –                     | editor: an element was removed in the layers panel       |
-| `uploadModel`               | data URL              | editor: stores the uploaded model (always one `.glb`)    |
-| `allowModelUpload`          | `true`                | editor: shows the model upload buttons                   |
-| `onChange`, `onSave`        | –                     | `(record, row)` on every edit / after each save          |
-| `onSaveError`               | –                     | `(error, record)`                                        |
-| `decoderPaths`              | public CDNs           | `{ draco, basis }` decoder folders for compressed glTF   |
-| `zIndex`, `siteNo`, `debug` | –                     |                                                          |
-
-`mount()` returns `{ id, mode, ready, refresh(), inspect(), destroy(), getRecord(), getRow(), save(), on() }`.
-`destroy()` removes listeners, the ScrollTrigger, the GSAP timeline, the WebGL context (`forceContextLoss`) and
-the DOM.
-
-Reading the edited data from the host page:
-
-```js
-const el = await mount({ id: "hero-3d", mode: "editor", storage });
-el.getRecord(); // copy of { id, model, hdri, scene: { version, options, keyframes }, ... }
-el.getRow(); // backend columns as strings: { bls_id, site_no, baslik, selected, points, path, hdriPath }
-el.on("change", (record, row) => {}); // also "save" and "saveError"; returns an unsubscribe function
-await el.save(); // save now instead of waiting for the debounce
+```json
+{
+  "version": 2,
+  "id": "hero-3d",
+  "model": "https://example.com/models/bee.glb",
+  "hdri": "",
+  "options": { "rotateEnabled": true },
+  "keyframes": [
+    { "progress": 0, "box": {}, "camera": {}, "meshes": {}, "lighting": "studio", "animation": null }
+  ]
+}
 ```
 
-### Models
+Store it as text or a JSON column; it is the only thing you need to keep per element. Field reference:
+[`docs/DATA.md`](docs/DATA.md), JSON Schema: [`schema/scene-data.v2.json`](schema/scene-data.v2.json). Everything
+read back is validated (invalid keyframes are dropped, mesh links other than http(s), `mailto:`, `tel:` and
+relative links are removed). Older data (version 1 scene documents, the legacy backend row) is converted
+automatically; `parseSceneData()` / `toSceneData()` are exported for migrations.
 
-glTF (`.glb`, `.gltf` with external or embedded resources, Draco / Meshopt / KTX2 compressed) and OBJ (+ MTL)
-are loaded from URLs; legacy `KHR_materials_pbrSpecularGlossiness` materials are converted approximately. Editor
-uploads accept a single file, several files (a `.gltf` with its `.bin` and textures, an `.obj` with its `.mtl` and
-textures, an `.fbx` with its textures), a folder or a `.zip`; they are packed in the browser into **one
-self-contained `.glb`** before `uploadModel` receives them, so a stored model never depends on companion files.
-A picked folder or `.zip` first shows a summary (tree up to 4 levels, models with their animations and textures,
-missing and unsupported files) and lets the user choose when it holds several models. Textures above 2048 px or
-4 MB in total can be scaled down and stored as WebP (`EXT_texture_webp`) before the model is saved.
-Models can also be dropped onto the page (files, folders, links) or pasted as a link (Ctrl+V). Without
-`uploadModel`, records kept in `LocalStorageAdapter` reference the GLB in IndexedDB (`local-model:…`), because
-localStorage holds only ~5 MB; other adapters get a data URL. GitHub `blob` and Dropbox share links are turned
-into direct downloads; a remote server must allow CORS.
-A PHP + MySQL backend (storage endpoint, upload endpoint, example page) is in [`examples/php`](examples/php).
+| Callback / method                              | When                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `onSave(json)`                                 | editor: after edits settle (debounced) and on `el.save()`. Return a promise to be awaited. |
+| `onChange(json)`                               | every edit, not debounced (to keep a variable or form field in sync)                       |
+| `onSaveError(error, json)`                     | `onSave` threw / rejected                                                                  |
+| `el.getData()`                                 | the current JSON (a copy)                                                                  |
+| `el.on("change" \| "save" \| "saveError", fn)` | the same events after `mount()`; returns an unsubscribe function                           |
+| `el.save()`                                    | save now instead of waiting for the debounce                                               |
 
-### Storage contract
+Without `data`, `onSave` and `storage`, scenes are kept in this browser's localStorage: handy for trying the
+editor, not for a real site.
 
-`HttpAdapter` posts `application/x-www-form-urlencoded` to one endpoint:
+## Options
 
-| `action`         | fields                                                      | response                                                     |
-| ---------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
-| `cell`           | `bls_id`                                                    | the row (object or 1-element array), empty body when missing |
-| `add` / `update` | `bls_id, site_no, baslik, selected, points, path, hdriPath` | the stored row                                               |
-| `delete`         | `bls_id`                                                    | any 2xx                                                      |
+| Option                              | Default         |                                                                    |
+| ----------------------------------- | --------------- | ------------------------------------------------------------------ |
+| `id`                                | (required)      | element id; one JSON per id                                        |
+| `data`                              | –               | the stored JSON (object or string); omitted / null for a new scene |
+| `onSave`, `onChange`, `onSaveError` | –               | see above                                                          |
+| `mode`                              | `"viewer"`      | `"viewer"` or `"editor"`                                           |
+| `model`, `hdri`                     | –               | used when the element has no data yet                              |
+| `uploadModel`                       | –               | editor: stores an uploaded model (one `.glb`), returns its URL     |
+| `allowModelUpload`                  | `true`          | editor: set `false` to hide model uploads                          |
+| `models`, `hdris`                   | `[]`            | editor: choices for the model / HDRI selects                       |
+| `onAddElement`                      | –               | editor: shows "Add element"; your page decides the new id          |
+| `onRemoveElement`                   | –               | editor: an element was removed in the layers panel                 |
+| `container`                         | `document.body` | the box is positioned in this element's coordinate space           |
+| `scrub`                             | `0.8`           | scroll smoothing in seconds (`true` = none)                        |
+| `locale`                            | `"tr"`          | `"tr"` or `"en"`                                                   |
+| `decoderPaths`                      | public CDNs     | `{ draco, basis }` decoder folders for compressed glTF             |
+| `storage`                           | –               | advanced: a `StorageAdapter` instead of `data` + `onSave`          |
+| `zIndex`, `debug`                   | –               |                                                                    |
 
-`points` carries the scene as opaque JSON (`{ version: 1, options, keyframes }`, see `src/types.ts`).
-Keyframes store normalised scroll progress (0–1), not pixels.
+`mount()` returns `{ id, mode, ready, refresh(), inspect(), destroy(), getData(), save(), on() }`.
+`destroy()` removes listeners, the ScrollTrigger, the GSAP timeline, the WebGL context and the DOM.
+
+## Models
+
+Loaded from URLs: glTF (`.glb`, `.gltf` with external or embedded resources, Draco / Meshopt / KTX2 compressed)
+and OBJ (+ MTL); legacy `KHR_materials_pbrSpecularGlossiness` materials are converted approximately. The model's
+server must allow CORS; GitHub `blob` and Dropbox share links are turned into direct downloads.
+
+Editor uploads accept a single file, several files (a `.gltf` with its `.bin` and textures, an `.obj` with its
+`.mtl` and textures, an `.fbx` with its textures), a folder or a `.zip`. A folder or `.zip` first shows a summary
+(tree up to 4 levels, models with their animations and textures, missing and unsupported files) and lets the
+user choose when it holds several models. Textures above 2048 px or 4 MB in total can be scaled down to WebP.
+Everything is packed into **one self-contained `.glb`** that `uploadModel` receives; the JSON then only holds the
+URL you return.
+
+Where uploads go:
+
+- `uploadModel` given: your storage (recommended).
+- no `uploadModel`, scenes in this browser (no `data`/`onSave`/`storage`): this browser's IndexedDB, for trying
+  things out; the console says that visitors cannot load such a model.
+- no `uploadModel` otherwise: uploads are off (the JSON must never reference a browser-local file). Model links
+  still work. To embed the model in the JSON itself on purpose: `uploadModel: fileToModelDataUrl` (adds about
+  4/3 of the model's size to the JSON).
+
+## Legacy backends
+
+`storage` accepts a `StorageAdapter` (`load`, `save`, optional `remove`). `LocalStorageAdapter`, `JsonAdapter`
+(read-only) and `HttpAdapter` (the original PHP endpoint: form-encoded `action=cell|add|update|delete` with the
+columns `bls_id, site_no, baslik, selected, points, path, hdriPath`) are kept for existing installations, as are
+`getRecord()` and `getRow()`; they are marked deprecated. An example PHP backend lives in
+[`examples/php`](examples/php) — it is an example, not part of the library.
 
 ## Editor
 

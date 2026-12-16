@@ -14,18 +14,18 @@ Yeni bir oturumda **önce bu dosyayı okuyun**.
 
 ## Durum
 
-Son yayınlanan sürüm: **v0.1.1** (2026-12-16): madde 1–2 ve yenileme düzeltmesi. v0.1.0 CDN'de gerçek tarayıcıda doğrulandı.
+Son yayınlanan sürüm: **v0.2.0** (2026-12-16): JSON sözleşmesi (`data` + `onSave`). Önceki: v0.1.1 (madde 1–2), v0.1.0.
 Değerlendirme: 7/10 — aşağıdaki maddeler production için.
 
-| #   | İş                                                                                          | Durum    |
-| --- | ------------------------------------------------------------------------------------------- | -------- |
-| 1   | Link güvenliği: mesh linklerinde sadece güvenli protokoller (`javascript:` vb. engellenir)  | ✅ bitti |
-| 2   | Yüklenen modeller JSON'da taşınabilir olsun (`local-model:` / dev data URL dışarı sızmasın) | ✅ bitti |
-| 3   | JSON sözleşmesi: belgelenmiş şema (JSON Schema + örnek), sürüm geçişi (migration)           | ⬜       |
-| 4   | PHP kalıntıları: `getRow()` / `HttpAdapter` PHP sütunları geri plana                        | ⬜       |
-| 5   | TypeScript tipleri (`.d.ts`) dağıtımda + npm yayını hazırlığı                               | ⬜       |
-| 6   | Tek, düzenli dokümantasyon (kur → kullan → JSON al → geri ver), API referansı               | ⬜       |
-| 7   | Release'i CI'dan yapmak + CHANGELOG                                                         | ⬜       |
+| #   | İş                                                                                          | Durum     |
+| --- | ------------------------------------------------------------------------------------------- | --------- |
+| 1   | Link güvenliği: mesh linklerinde sadece güvenli protokoller (`javascript:` vb. engellenir)  | ✅ bitti  |
+| 2   | Yüklenen modeller JSON'da taşınabilir olsun (`local-model:` / dev data URL dışarı sızmasın) | ✅ bitti  |
+| 3   | JSON sözleşmesi: belgelenmiş şema (JSON Schema + örnek), sürüm geçişi (migration)           | ✅ bitti  |
+| 4   | PHP kalıntıları: `getRow()` / `HttpAdapter` PHP sütunları geri plana                        | ✅ bitti  |
+| 5   | TypeScript tipleri (`.d.ts`) dağıtımda + npm yayını hazırlığı                               | ⬜        |
+| 6   | Tek, düzenli dokümantasyon (kur → kullan → JSON al → geri ver), API referansı               | ⏳ kısmen |
+| 7   | Release'i CI'dan yapmak + CHANGELOG                                                         | ⬜        |
 
 Durum işaretleri: ⬜ başlanmadı · ⏳ devam ediyor · ✅ bitti (commit adıyla)
 
@@ -61,7 +61,26 @@ Durum işaretleri: ⬜ başlanmadı · ⏳ devam ediyor · ✅ bitti (commit ad�
   Sayfa yenilenince sahne ~0,5 sn en baştaki halinde görünüp sonra doğru yere zıplıyordu.
 - Düzeltme: ilerleme doğrudan `scrollY / (scrollHeight − innerHeight)` ile hesaplanıyor. 10/10 geçti.
 
-### 3–7
+### 3–4. JSON sözleşmesi ve PHP kalıntıları (kullanıcı onayladı, 2026-12-16)
+
+- Dışa verilen format (`SceneData`, sürüm 2): `{ version: 2, id, model, hdri, options, keyframes }`.
+  PHP'den kalan `siteNo`, `title`, `selected` formatta yok.
+- Akış (callback): `mount({ id, data: json, onSave: async (json) => { … } })`.
+  - `data`: kullanıcının kendi veritabanından okuduğu JSON (nesne ya da string; yoksa boş sahne).
+  - `onSave(json)`: `storage` verilmemişse **kaydın kendisi** budur; Promise döndürürse editör bekler, hata
+    fırlatırsa "Kaydedilemedi" gösterir. `storage` verilmişse eskisi gibi kayıttan sonra haber verir.
+  - `onChange(json)`, `onSaveError(err, json)`, `el.on("change" | "save" | "saveError", (json) => …)`, `el.getData()`.
+- Eski veriler okunmaya devam eder ve yeni formata çevrilir: sürüm 1 sahne belgesi, PHP satırı (`bls_id`, `points`, …).
+- `getRecord()` / `getRow()` / `HttpAdapter` / PHP satır biçimi: kalır ama "eski uyumluluk" (deprecated) olarak belgelenir.
+- JSON Schema: `schema/scene-data.v2.json` (tag'lerle birlikte jsDelivr'dan da erişilebilir).
+- Format değiştiği için sürüm **0.2.0**.
+- Yapılan: `src/sceneData.ts` (format, `toSceneData`, `parseSceneData`), `src/storage/callbackAdapter.ts`
+  (`data` + `onSave` = depolama), `Instance` callback'leri JSON veriyor, `el.getData()`, `schema/scene-data.v2.json`.
+  Eski API'ler `@deprecated`. Testler: `tests/unit/sceneData.test.ts`, e2e "data + onSave: …", PHP testleri yeşil.
+- Dokümanlar (madde 6'nın büyük kısmı): README baştan (CDN + JSON akışı), `docs/DATA.md` (Türkçe alan referansı),
+  `docs/CDN.md` baştan, `examples/cdn/index.html` (JSON'u IndexedDB'de tutar, canlı JSON paneli, model gömülü yükleme).
+
+### 5–7
 
 Her madde başlandığında kararları buraya yazılır.
 
