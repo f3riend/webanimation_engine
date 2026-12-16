@@ -137,7 +137,7 @@ Veriyi yeniden biçimlendirip geri yazarken `version`, `options` ve `keyframes` 
   import {
     mount,
     HttpAdapter,
-  } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.js";
+  } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.1/dist/allinone3d.js";
   await mount({ id: "hero-3d", storage: new HttpAdapter("/database3d.php") });
 </script>
 ```

@@ -19,12 +19,12 @@ etiketine koyar ve etiketi GitHub'a gönderir.
 Adresler:
 
 ```
-https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.js        (ES modül: görüntüleyici + editör)
-https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.iife.js   (klasik <script>: sadece görüntüleyici)
+https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.1/dist/allinone3d.js        (ES modül: görüntüleyici + editör)
+https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.1/dist/allinone3d.iife.js   (klasik <script>: sadece görüntüleyici)
 ```
 
 Editör ayrı bir parça (`dist/chunks/editor-*.js`) olarak yalnızca `mode: "editor"` istendiğinde indirilir;
-göreli yollar CDN'de de çalışır. Her zaman sabit bir etiket (`@v0.1.0`) kullanın, `@main` önbellek
+göreli yollar CDN'de de çalışır. Her zaman sabit bir etiket (`@v0.1.1`) kullanın, `@main` önbellek
 yüzünden güncel olmayabilir.
 
 ## 2. En basit sayfa
@@ -33,7 +33,7 @@ yüzünden güncel olmayabilir.
 <script type="importmap">
   {
     "imports": {
-      "allinone3d": "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.js"
+      "allinone3d": "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.1/dist/allinone3d.js"
     }
   }
 </script>
@@ -119,7 +119,7 @@ Tam hali örnek dosyadadır.
 ## 6. Klasik `<script>` (yalnızca görüntüleyici)
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.1/dist/allinone3d.iife.js"></script>
 <script>
   AllInOne3D.mount({ id: "hero-3d", storage: new AllInOne3D.JsonAdapter("/sahne.json") });
 </script>

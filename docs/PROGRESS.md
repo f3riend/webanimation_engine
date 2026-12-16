@@ -14,7 +14,7 @@ Yeni bir oturumda **önce bu dosyayı okuyun**.
 
 ## Durum
 
-Son yayınlanan sürüm: **v0.1.0** (2026-12-16, CDN'de gerçek tarayıcıda doğrulandı).
+Son yayınlanan sürüm: **v0.1.1** (2026-12-16): madde 1–2 ve yenileme düzeltmesi. v0.1.0 CDN'de gerçek tarayıcıda doğrulandı.
 Değerlendirme: 7/10 — aşağıdaki maddeler production için.
 
 | #   | İş                                                                                          | Durum    |
@@ -53,11 +53,13 @@ Durum işaretleri: ⬜ başlanmadı · ⏳ devam ediyor · ✅ bitti (commit ad�
   - `controller.canUploadModels`, `toast.uploadDisabled`. Testler: e2e "without uploadModel…", "fileToModelDataUrl…",
     "announced once on the console".
 
-### Bilinen kararsız test (madde 2 sırasında bulundu)
+### Düzeltildi: yenilemeden sonra model bir an yanlış yerde (madde 2 sırasında bulundu)
 
-- `viewer.spec.ts` "a restored scroll position is applied immediately": değişikliklerden bağımsız olarak ~%30–50 kırılıyor.
-  Sayfa yenilenince scrollY 2500 iken ilerleme 0 okunuyor → ziyaretçi bazen modelin baştan "süpürerek" gelmesini görebilir.
-  Gerçek bir hata olabilir; madde 3'ten önce incelenecek.
+- Belirti: `viewer.spec.ts` "a restored scroll position is applied immediately" ~%40 kırılıyordu.
+- Kök neden (kare kare log ile bulundu): `scrollBinding.snap()` ilerlemeyi ScrollTrigger'ın `start/end` ölçümünden
+  hesaplıyordu; ScrollTrigger yeni tetikleyiciyi bazen bir sonraki karede ölçüyor, o ana kadar aralık 0 → ilerleme 0.
+  Sayfa yenilenince sahne ~0,5 sn en baştaki halinde görünüp sonra doğru yere zıplıyordu.
+- Düzeltme: ilerleme doğrudan `scrollY / (scrollHeight − innerHeight)` ile hesaplanıyor. 10/10 geçti.
 
 ### 3–7
 

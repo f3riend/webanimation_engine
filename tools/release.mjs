@@ -7,7 +7,7 @@
  * so the working tree, the current branch and its history stay untouched. jsDelivr then serves
  *   https://cdn.jsdelivr.net/gh/<owner>/<repo>@v<version>/dist/allinone3d.js
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
 const push = process.argv.includes("--push");
@@ -26,7 +26,8 @@ if (push && git(["ls-remote", "--tags", "origin", `refs/tags/${tag}`]))
   fail(`tag ${tag} already exists on origin; raise the version in package.json`);
 
 console.log(`release: building ${tag}…`);
-execFileSync("npm", ["run", "build"], { stdio: "inherit", shell: process.platform === "win32" });
+// one command string: npm is a .cmd script on Windows and needs a shell; no user input is involved
+execSync("npm run build", { stdio: "inherit" });
 if (!existsSync("dist/allinone3d.js")) fail("build did not produce dist/allinone3d.js");
 
 // HEAD's tree + dist/, written through a throw-away index
