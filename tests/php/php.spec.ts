@@ -235,7 +235,7 @@ test("editor.php → upload → edit → save → visitor page → remove", asyn
   // the user's model goes through upload.php; the record stores the URL it returned
   await page.getByTestId("model-file").setInputFiles("test-assets/models/fox/Fox.glb");
   await expect
-    .poll(async () => (await api<{ model: string }>("getRecord")).model, { timeout: 20_000 })
+    .poll(async () => (await api<{ model: string }>("getData")).model, { timeout: 20_000 })
     .toMatch(/^uploads\/models\/[0-9a-f]{32}\.glb$/);
   await expect
     .poll(async () =>

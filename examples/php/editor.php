@@ -98,15 +98,19 @@ if (empty($_SESSION['allinone3d_editor'])) {
       // Editör verisini tuttuğumuz değişken: her değişiklikte güncellenir
       let sonVeri = null;
 
-      const show = (record, row) => {
-        sonVeri = record; // { id, model, hdri, scene: { keyframes: [...] }, ... }
-        document.getElementById("out").textContent = JSON.stringify(record.scene, null, 2);
+      let el = null;
+      const show = (data) => {
+        sonVeri = data; // { version, id, model, hdri, options, keyframes }
+        document.getElementById("out").textContent = JSON.stringify(data, null, 2);
+        if (!el) return;
+        // this PHP backend still uses the legacy row (bls_id, points, path)
+        const row = el.getRow();
         document.getElementById("f-id").value = row.bls_id;
         document.getElementById("f-points").value = row.points; // JSON metni
         document.getElementById("f-path").value = row.path; // model adresi
       };
 
-      const el = await mount({
+      el = await mount({
         id: "hero-3d",
         mode: "editor",
         locale: "tr",
@@ -133,19 +137,19 @@ if (empty($_SESSION['allinone3d_editor'])) {
           return json.url;
         },
         onChange: show, // her düzenlemede (kayıt beklemeden)
-        onSave: (record) => console.log("kaydedildi", record.id),
+        onSave: (data) => console.log("kaydedildi", data.id),
         onSaveError: (err) => console.error("kaydedilemedi", err.message),
       });
 
       await el.ready;
-      show(el.getRecord(), el.getRow()); // ilk durum
+      show(el.getData()); // ilk durum
 
       document.getElementById("save-now").addEventListener("click", async () => {
         const stored = await el.save(); // beklemeden kaydet
         console.log("sunucudaki kayıt", stored);
       });
 
-      // Konsoldan deneyin: window.editor.getRecord(), window.editor.getRow()
+      // Konsoldan deneyin: window.editor.getData()
       window.editor = el;
     </script>
   </body>

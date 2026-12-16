@@ -36,7 +36,30 @@ async function start(): Promise<AllInOne3D[]> {
     const storage = params.get("empty") === "1" ? new LocalStorageAdapter("e2e:") : new JsonAdapter({});
     // upload=dataurl: the explicit "embed the model in the JSON" choice
     const uploadModel = params.get("upload") === "dataurl" ? fileToModelDataUrl : undefined;
-    return [await mount({ id: `s3d-${record}`, ...paths, storage, mode, debug: true, uploadModel })];
+    const id = `s3d-${record}`;
+    if (params.get("json") === "1") {
+      // the site keeps the JSON (here: a localStorage key standing in for its database)
+      const key = `e2e-json:${id}`;
+      const w = window as unknown as { __saved: unknown[] };
+      w.__saved = [];
+      const fail = params.get("failSave") === "1";
+      return [
+        await mount({
+          id,
+          ...paths,
+          mode,
+          debug: true,
+          data: localStorage.getItem(key),
+          onSave: async (json) => {
+            await new Promise((r) => setTimeout(r, 50)); // a network round trip
+            if (fail) throw new Error("sunucu kapalı");
+            w.__saved.push(json);
+            localStorage.setItem(key, JSON.stringify(json));
+          },
+        }),
+      ];
+    }
+    return [await mount({ id, ...paths, storage, mode, debug: true, uploadModel })];
   }
   const res = await fetch("/fixtures/points.new.json");
   const all = (await res.json()) as Record<string, ElementRecord>;

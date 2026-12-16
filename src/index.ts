@@ -1,21 +1,32 @@
 /**
  * Public API.
  *
- *   const el = await mount({ id: "hero", model: "/m.glb", hdri: "/env.hdr", storage: new HttpAdapter("/database3d.php") });
- *   el.getRecord();                 // current data, e.g. to keep in a variable
- *   el.on("change", (record, row) => …); // row = backend columns (bls_id, points, path, …)
+ *   const el = await mount({
+ *     id: "hero",
+ *     mode: "editor",
+ *     data: savedJson,                          // from your own database (or null for a new scene)
+ *     onSave: (json) => fetch("/api/hero", { method: "POST", body: JSON.stringify(json) }),
+ *   });
+ *   el.getData();                                // current data, same format as onSave receives
+ *   el.on("change", (json) => …);
  *   el.destroy();
  */
 import { Instance, type InspectSnapshot, type MountOptions } from "./instance";
+import { parseSceneData, type SceneData } from "./sceneData";
+import { CallbackAdapter } from "./storage/callbackAdapter";
 import { LocalStorageAdapter } from "./storage/localStorageAdapter";
+import type { StorageAdapter } from "./storage/types";
 import { toWire, type WireRow } from "./storage/wire";
 import type { ElementRecord } from "./types";
 
-export { HttpAdapter, type HttpAdapterOptions } from "./storage/httpAdapter";
-export { JsonAdapter } from "./storage/jsonAdapter";
+export { DATA_VERSION, parseSceneData, toSceneData, type SceneData } from "./sceneData";
 export { fileToModelDataUrl } from "./modelDataUrl";
+export { JsonAdapter } from "./storage/jsonAdapter";
 export { LocalStorageAdapter } from "./storage/localStorageAdapter";
 export { StorageError, type StorageAdapter } from "./storage/types";
+/** @deprecated legacy PHP backend (bls_id, points, …); use `data` + `onSave` instead */
+export { HttpAdapter, type HttpAdapterOptions } from "./storage/httpAdapter";
+/** @deprecated legacy PHP backend row format; use `SceneData` / `parseSceneData` instead */
 export { fromWire, toWire, type WireRow } from "./storage/wire";
 export type { DecoderPaths } from "./runtime/loaders";
 export type { AssetOption, InspectSnapshot, MountOptions } from "./instance";
@@ -34,23 +45,22 @@ export interface AllInOne3D {
   inspect(): InspectSnapshot;
   /** releases listeners, ScrollTrigger, GSAP, WebGL context and DOM */
   destroy(): void;
+  /** The element's current data (a copy) in the public JSON format, the same `onSave` receives. */
+  getData(): SceneData;
   /**
-   * The element's current data (a copy): model, HDRI and the whole scene (keyframes). Assign it to a
-   * variable, send it to your own API, or store it with `JSON.stringify(record)`.
+   * Saves immediately (instead of waiting for the debounce): calls `onSave`, or the storage adapter.
+   * Rejects when saving failed.
    */
-  getRecord(): ElementRecord;
-  /**
-   * The same data as flat backend columns, all strings — exactly what `HttpAdapter` POSTs:
-   * `{ bls_id, site_no, baslik, selected, points, path, hdriPath }` (`points` is a JSON string).
-   */
-  getRow(): WireRow;
-  /** Saves immediately through the storage adapter (instead of waiting for the debounce). */
   save(): Promise<ElementRecord>;
   /**
    * Subscribes to data changes; returns an unsubscribe function.
-   *   "change": any edit (not debounced) · "save": stored by the adapter · "saveError": storing failed
+   *   "change": any edit (not debounced) · "save": saved · "saveError": saving failed
    */
-  on(event: "change" | "save" | "saveError", fn: (record: ElementRecord, row: WireRow) => void): () => void;
+  on(event: "change" | "save" | "saveError", fn: (data: SceneData) => void): () => void;
+  /** @deprecated internal record shape; use `getData()` */
+  getRecord(): ElementRecord;
+  /** @deprecated legacy PHP backend columns (`bls_id`, `points`, …); use `getData()` */
+  getRow(): WireRow;
 }
 
 export async function mount(options: MountOptions): Promise<AllInOne3D> {
@@ -60,8 +70,15 @@ export async function mount(options: MountOptions): Promise<AllInOne3D> {
       "allinone3d: mode 'editor' is not available in the classic <script> (IIFE) build. Use the ES module build (allinone3d.js) to load the editor.",
     );
   }
-  const storage = options.storage ?? new LocalStorageAdapter();
+  // data / onSave without a storage adapter: the site keeps the JSON itself (the recommended setup);
+  // nothing at all: records stay in this browser's localStorage (trying things out)
+  const callbacks = options.data !== undefined || options.onSave !== undefined;
+  const storage: StorageAdapter =
+    options.storage ??
+    (callbacks ? new CallbackAdapter(options.data, options.onSave) : new LocalStorageAdapter());
   const instance = new Instance(options, storage);
+  if (options.data !== undefined && options.data !== null && !parseSceneData(options.data, instance.id))
+    instance.log.warn("`data` is not allinone3d scene data; starting with an empty scene", options.data);
   let detachEditor: (() => void) | null = null;
   const handle: AllInOne3D = {
     id: instance.id,
@@ -69,15 +86,16 @@ export async function mount(options: MountOptions): Promise<AllInOne3D> {
     ready: instance.ready,
     refresh: () => instance.rebuild(),
     inspect: () => instance.inspect(),
+    getData: () => instance.getData(),
+    // the deprecated members still have to be provided
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     getRecord: () => instance.getRecord(),
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     getRow: () => toWire(instance.record),
     save: () => instance.saveNow(),
     on: (event, fn) => {
       const internal = event === "change" ? "record" : event === "save" ? "saved" : "saveError";
-      return instance.on(internal, () => {
-        const r = instance.getRecord();
-        fn(r, toWire(r));
-      });
+      return instance.on(internal, () => fn(instance.getData()));
     },
     destroy: () => {
       detachEditor?.();

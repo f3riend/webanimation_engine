@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@main/schema/scene-data.v2.json",
+  "title": "allinone3d scene data, version 2",
+  "description": "What the editor hands to the site (onSave, onChange, getData()) and what the site passes back (mount({ data })). Store it as JSON in any database. Readers ignore unknown fields and drop invalid keyframes.",
+  "type": "object",
+  "required": ["version", "id", "model", "hdri", "options", "keyframes"],
+  "properties": {
+    "version": { "const": 2, "description": "Format version." },
+    "id": { "type": "string", "description": "The element id given to mount()." },
+    "model": {
+      "type": "string",
+      "description": "Model URL (.glb, .gltf, .obj) or \"\" for none. An uploaded model is whatever URL uploadModel returned."
+    },
+    "hdri": {
+      "type": "string",
+      "description": "Environment map URL (.hdr) or \"\" for the built-in lighting."
+    },
+    "options": {
+      "type": "object",
+      "required": ["rotateEnabled"],
+      "properties": {
+        "rotateEnabled": { "type": "boolean", "description": "Visitors may drag to rotate the model." }
+      }
+    },
+    "keyframes": {
+      "type": "array",
+      "description": "The animation, ordered by scroll progress.",
+      "items": { "$ref": "#/$defs/keyframe" }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "required": ["x", "y", "z"],
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" } }
+    },
+    "keyframe": {
+      "type": "object",
+      "required": ["progress", "box", "camera", "meshes", "lighting", "animation"],
+      "properties": {
+        "progress": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Scroll position: 0 = top of the page, 1 = bottom."
+        },
+        "box": {
+          "type": "object",
+          "description": "The element's box in page coordinates (px); rotate in degrees.",
+          "required": ["x", "y", "width", "height", "opacity", "rotate"],
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "width": { "type": "number", "exclusiveMinimum": 0 },
+            "height": { "type": "number", "exclusiveMinimum": 0 },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "rotate": { "type": "number" }
+          }
+        },
+        "camera": {
+          "type": "object",
+          "required": ["position", "target"],
+          "properties": { "position": { "$ref": "#/$defs/vec3" }, "target": { "$ref": "#/$defs/vec3" } }
+        },
+        "meshes": {
+          "type": "object",
+          "description": "Per-mesh state keyed by a stable mesh key (index:path, e.g. \"3:Scene/Truck/wheel_L\").",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["position", "metalness", "roughness", "color", "link", "newTab"],
+            "properties": {
+              "position": { "$ref": "#/$defs/vec3" },
+              "metalness": { "type": "number", "minimum": 0, "maximum": 1 },
+              "roughness": { "type": "number", "minimum": 0, "maximum": 1 },
+              "color": { "type": "string", "pattern": "^#[0-9a-f]{6}$", "description": "sRGB hex." },
+              "link": {
+                "type": "string",
+                "description": "Opened when the mesh is clicked. Only http(s), mailto:, tel: and relative links are used; others are dropped."
+              },
+              "newTab": { "type": "boolean" }
+            }
+          }
+        },
+        "lighting": { "enum": ["studio", "outdoor", "dramatic", "warm", "cool"] },
+        "animation": {
+          "description": "Model animation for the segment starting here; null when the model has no clips.",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["enabled", "index", "speed", "loop", "time"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "index": { "type": "integer", "minimum": 0 },
+                "speed": { "type": "number", "exclusiveMinimum": 0 },
+                "loop": { "type": "boolean" },
+                "time": { "type": "number", "minimum": 0 }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

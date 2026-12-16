@@ -15,7 +15,8 @@ import { LoadingOverlay } from "./runtime/loadingOverlay";
 import { buildMeshRegistry, type MeshEntry, type MeshRegistry } from "./runtime/meshRegistry";
 import { Scene3D } from "./runtime/scene3d";
 import type { StorageAdapter } from "./storage/types";
-import { toWire, type WireRow } from "./storage/wire";
+import { CallbackAdapter } from "./storage/callbackAdapter";
+import { toSceneData, type SceneData } from "./sceneData";
 import {
   BOX,
   CAMERA_POSITION,
@@ -92,15 +93,25 @@ export interface MountOptions {
   /** glTF decoder locations (Draco, KTX2/Basis). Fetched only for models that use that compression. */
   decoderPaths?: DecoderPaths;
   /**
-   * Called on every change of the element's data (editor edits, model / HDRI change), with the record and
-   * the same data as backend columns (`row`, what `HttpAdapter` posts). Use it to keep your own variable or
-   * form field in sync. Not debounced — see `onSave` for the persisted state.
+   * The element's saved data (`SceneData` JSON, as `onSave` handed it out, or a JSON string), read from the
+   * site's own database. Older formats are accepted and converted. Omit / null for a new, empty scene.
+   * Without `storage`, `data` + `onSave` are the whole persistence: nothing is stored by this library.
    */
-  onChange?: (record: ElementRecord, row: WireRow) => void;
-  /** Called after the storage adapter saved the record. */
-  onSave?: (record: ElementRecord, row: WireRow) => void;
-  /** Called when saving failed. */
-  onSaveError?: (error: Error, record: ElementRecord) => void;
+  data?: SceneData | string | null;
+  /**
+   * Called on every change of the element's data (editor edits, model / HDRI change). Not debounced:
+   * use it to keep a variable or form field in sync; `onSave` is the moment to store.
+   */
+  onChange?: (data: SceneData) => void;
+  /**
+   * editor: the data to store, after edits settle (debounced) or `el.save()`.
+   * Without `storage` this callback IS the saving: return a promise and the editor waits for it, shows
+   * "saved" when it resolves and "could not save" when it rejects or throws.
+   * With a `storage` adapter it is only told after the adapter saved.
+   */
+  onSave?: (data: SceneData) => unknown;
+  /** Called when saving failed (onSave rejected, or the storage adapter failed). */
+  onSaveError?: (error: Error, data: SceneData) => void;
 }
 
 export const DEFAULT_SCRUB = 0.8;
@@ -569,7 +580,7 @@ export class Instance implements InteractionHost {
     if (set) for (const fn of set) fn();
     if (event === "record" && this.options.onChange) {
       const r = this.record;
-      this.callback(() => this.options.onChange?.(clone(r), toWire(r)));
+      this.callback(() => this.options.onChange?.(toSceneData(r)));
     }
   }
 
@@ -587,21 +598,36 @@ export class Instance implements InteractionHost {
     return clone(this.record);
   }
 
+  /** public API: the current data in the public JSON format (a copy) */
+  getData(): SceneData {
+    return toSceneData(this.record);
+  }
+
+  /** `onSave` after the adapter stored the record; with CallbackAdapter the adapter already called it. */
+  private notifySaved(r: ElementRecord): void {
+    this.emit("saved");
+    if (!(this.storage instanceof CallbackAdapter))
+      this.callback(() => this.options.onSave?.(toSceneData(r)));
+  }
+
+  private notifySaveError(e: unknown, r: ElementRecord): Error {
+    const err = e instanceof Error ? e : new Error(String(e));
+    this.lastSaveError = err.message;
+    this.emit("saveError");
+    this.callback(() => this.options.onSaveError?.(err, toSceneData(r)));
+    return err;
+  }
+
   /** public API: saves now (skips the debounce) and resolves with the stored record */
   async saveNow(): Promise<ElementRecord> {
     clearTimeout(this.saveTimer);
     const r = this.record;
     try {
       const stored = await this.storage.save(r);
-      this.emit("saved");
-      this.callback(() => this.options.onSave?.(clone(r), toWire(r)));
+      this.notifySaved(r);
       return clone(stored);
     } catch (e) {
-      const err = e instanceof Error ? e : new Error(String(e));
-      this.lastSaveError = err.message;
-      this.emit("saveError");
-      this.callback(() => this.options.onSaveError?.(err, clone(r)));
-      throw err;
+      throw this.notifySaveError(e, r);
     }
   }
 
@@ -687,16 +713,8 @@ export class Instance implements InteractionHost {
     this.saveTimer = window.setTimeout(() => {
       const saved = this.record;
       this.storage.save(saved).then(
-        () => {
-          this.emit("saved");
-          this.callback(() => this.options.onSave?.(clone(saved), toWire(saved)));
-        },
-        (e: unknown) => {
-          this.lastSaveError = e instanceof Error ? e.message : String(e);
-          this.emit("saveError");
-          const err = e instanceof Error ? e : new Error(String(e));
-          this.callback(() => this.options.onSaveError?.(err, clone(saved)));
-        },
+        () => this.notifySaved(saved),
+        (e: unknown) => void this.notifySaveError(e, saved),
       );
     }, delay);
   }

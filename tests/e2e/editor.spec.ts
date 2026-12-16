@@ -295,7 +295,7 @@ test("a .gltf with a separate scene.bin and textures/ folder loads with its text
   // the texture is embedded: the mesh has a map whose image decoded
   expect(
     await page.evaluate(() => {
-      const rec = window.__s3dNew!.handles[0]!.getRecord();
+      const rec = window.__s3dNew!.handles[0]!.getData();
       return rec.model.startsWith("local-model:");
     }),
   ).toBe(true);
@@ -423,7 +423,7 @@ test("oversized textures are offered to be shrunk to WebP before the model is st
   await expect(page.getByText("Dokular küçültüldü", { exact: false })).toBeVisible();
   // the stored GLB carries a WebP texture of at most 2048 px
   const stored = await page.evaluate(async () => {
-    const ref = window.__s3dNew!.handles[0]!.getRecord().model;
+    const ref = window.__s3dNew!.handles[0]!.getData().model;
     // served by the Vite dev server; a variable keeps TypeScript from resolving the browser path
     const storeModule = "/src/runtime/modelStore.ts";
     const { getLocalModel } = (await import(/* @vite-ignore */ storeModule)) as {
@@ -556,7 +556,7 @@ test("a .gltf link on another server loads its .bin and textures relative to the
     .toBe(FOX_MESHES);
   expect((await inspect(page)).animation).not.toBeNull();
   // the link itself is stored, so the model keeps loading from that server
-  expect(await page.evaluate(() => window.__s3dNew!.handles[0]!.getRecord().model)).toBe(
+  expect(await page.evaluate(() => window.__s3dNew!.handles[0]!.getData().model)).toBe(
     "https://models.example.test/fox/scene.gltf?token=abc",
   );
 });
@@ -667,7 +667,7 @@ test("uploadModel: fileToModelDataUrl embeds the uploaded model in the JSON on p
   await expect(page.getByTestId("editor")).toBeVisible();
   await page.getByTestId("model-file").setInputFiles(FOX);
   await expect
-    .poll(() => page.evaluate(() => window.__s3dNew!.handles[0]!.getRecord().model.slice(0, 26)), {
+    .poll(() => page.evaluate(() => window.__s3dNew!.handles[0]!.getData().model.slice(0, 26)), {
       timeout: 15_000,
     })
     .toBe("data:model/gltf-binary;bas");
@@ -718,34 +718,66 @@ test("an old record holding a .gltf without its files shows a clear error", asyn
   await expect(page.getByText("scene.bin", { exact: false }).first()).toBeVisible({ timeout: 15_000 });
 });
 
-test("the page can read the edited data (getRecord, getRow, on change / save)", async ({ page }) => {
+test("the page can read the edited data (getData, on change / save; getRow for old backends)", async ({
+  page,
+}) => {
   await openEditor(page);
   const result = await page.evaluate(async () => {
     const h = window.__s3dNew!.handles[0]!;
     const seen: string[] = [];
-    const offChange = h.on("change", (_r, row) => seen.push(`change:${row.bls_id}`));
-    const offSave = h.on("save", (_r, row) => seen.push(`save:${typeof row.points}`));
-    const record = h.getRecord();
-    record.title = "changed by the caller"; // a copy: must not affect the element
+    const offChange = h.on("change", (d) => seen.push(`change:v${d.version}:${d.id}`));
+    const offSave = h.on("save", (d) => seen.push(`save:v${d.version}:${typeof d.keyframes.length}`));
+    const data = h.getData();
+    data.model = "changed by the caller"; // a copy: must not affect the element
     const stored = await h.save();
     offChange();
     offSave();
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the legacy row must keep working
     const row = h.getRow();
     return {
       seen,
-      keys: Object.keys(row).sort(),
+      keys: Object.keys(data),
+      rowKeys: Object.keys(row).sort(),
       points: (JSON.parse(row.points) as { keyframes: unknown[] }).keyframes.length,
-      keyframes: record.scene.keyframes.length,
-      title: h.getRecord().title,
+      keyframes: data.keyframes.length,
+      model: h.getData().model,
       storedId: stored.id,
       id: h.id,
     };
   });
-  expect(result.keys).toEqual(["baslik", "bls_id", "hdriPath", "path", "points", "selected", "site_no"]);
+  expect(result.keys).toEqual(["version", "id", "model", "hdri", "options", "keyframes"]);
+  expect(result.rowKeys).toEqual(["baslik", "bls_id", "hdriPath", "path", "points", "selected", "site_no"]);
   expect(result.points).toBe(result.keyframes);
-  expect(result.title).not.toBe("changed by the caller");
+  expect(result.model).not.toBe("changed by the caller");
   expect(result.storedId).toBe(result.id);
-  expect(result.seen).toContain("save:string");
+  expect(result.seen).toContain("save:v2:number");
+});
+
+test("data + onSave: the site keeps the JSON; the editor waits for onSave and reports failures", async ({
+  page,
+}) => {
+  // json=1: mount({ data: <JSON kept by the test page>, onSave }) without any storage adapter
+  await openViewer(page, "record=box&mode=editor&convert=1&json=1");
+  await expect(page.getByTestId("editor")).toBeVisible();
+  await page.getByRole("button", { name: "Nokta ekle" }).click();
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  const saved = await page.evaluate(() => (window as unknown as { __saved: unknown[] }).__saved.at(-1));
+  expect(saved).toMatchObject({ version: 2, id: "s3d-box", options: { rotateEnabled: true } });
+  expect((saved as { keyframes: unknown[] }).keyframes).toHaveLength(1);
+  // nothing went to localStorage: the JSON lives only where the site put it
+  expect(
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => !k.startsWith("e2e-json:"))),
+  ).toEqual([]);
+
+  // the visitor page gets the JSON back through `data`
+  await openViewer(page, "record=box&mode=viewer&convert=1&json=1");
+  await expect.poll(async () => (await inspect(page)).keyframes.length).toBe(1);
+
+  // a rejected onSave is a failed save in the editor
+  await openViewer(page, "record=box&mode=editor&convert=1&json=1&failSave=1");
+  await expect(page.getByTestId("editor")).toBeVisible();
+  await page.getByRole("button", { name: "Nokta ekle" }).click();
+  await expect(page.getByText("sunucu kapalı", { exact: false })).toBeVisible();
 });
 
 test("a model URL typed into the inspector is loaded", async ({ page }) => {
