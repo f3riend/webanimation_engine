@@ -1,0 +1,1 @@
+export{n as parseFbx,r as toStandardMaterials}from"./editor-DiD7EJ7D.js";

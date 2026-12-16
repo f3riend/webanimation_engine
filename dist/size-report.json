@@ -1,0 +1,35 @@
+{
+  "viewerEsm": {
+    "files": [
+      "allinone3d.js",
+      "chunks\\localStorageAdapter-CrDmgjfp.js",
+      "chunks\\src-C1_KgEK_.js",
+      "chunks\\loaders-BGqPOQPg.js",
+      "chunks\\BufferGeometryUtils-b3YvGH-J.js",
+      "chunks\\rolldown-runtime-P3Pd_6ND.js",
+      "chunks\\three.core-BalkwJ17.js"
+    ],
+    "raw": 835109,
+    "gzip": 231877
+  },
+  "lazyChunks": {
+    "files": [
+      "chunks\\DRACOLoader-CzDxE1xn.js",
+      "chunks\\editor-DiD7EJ7D.js",
+      "chunks\\fbx-VX9U5VZM.js",
+      "chunks\\FBXLoader-CSKPuZEP.js",
+      "chunks\\fflate.module-zvsHQACs.js",
+      "chunks\\GLTFExporter-C_kQSZwb.js",
+      "chunks\\KTX2Loader-B65GargH.js",
+      "chunks\\meshopt_decoder.module-CXpyEsao.js",
+      "chunks\\meshopt_simplifier.module-EdCVwqdr.js",
+      "chunks\\OBJLoader-DB1tQfMn.js"
+    ],
+    "raw": 377888,
+    "gzip": 120823
+  },
+  "viewerIife": {
+    "raw": 910459,
+    "gzip": 258929
+  }
+}
