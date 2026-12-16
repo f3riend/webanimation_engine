@@ -51,8 +51,13 @@ if (push) {
   const base = `https://cdn.jsdelivr.net/gh/${repo}@${tag}/dist`;
   // jsDelivr can cache a 404 for a file requested while the tag was still arriving: purge, then check
   for (const file of ["allinone3d.js", "allinone3d.iife.js"]) {
-    await fetch(`https://purge.jsdelivr.net/gh/${repo}@${tag}/dist/${file}`).catch(() => undefined);
-    const res = await fetch(`${base}/${file}`).catch(() => null);
+    // a CDN that does not answer must not hang the release
+    const signal = () => AbortSignal.timeout(20_000);
+    await fetch(`https://purge.jsdelivr.net/gh/${repo}@${tag}/dist/${file}`, { signal: signal() })
+      .then((r) => r.body?.cancel())
+      .catch(() => undefined);
+    const res = await fetch(`${base}/${file}`, { signal: signal() }).catch(() => null);
+    await res?.body?.cancel(); // an unread body keeps the connection (and the process) alive
     console.log(`release: ${res?.ok ? "ok " : "NOT YET AVAILABLE "} ${base}/${file}`);
   }
   console.log(`\nES module (viewer + editor):\n  ${base}/allinone3d.js`);
