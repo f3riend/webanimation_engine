@@ -29,6 +29,11 @@ Değerlendirme: 7/10 — aşağıdaki maddeler production için.
 
 Durum işaretleri: ⬜ başlanmadı · ⏳ devam ediyor · ✅ bitti (commit adıyla)
 
+## Sıradaki adım (2026-12-16 oturum sonu)
+
+- Kullanıcı `examples/cdn/index.html`'i kendi sunucusuna kurup deneyecek; sonucunu bekliyoruz.
+- Ardından sırayla: madde 5 (`.d.ts` tipleri + npm hazırlığı) → madde 6'nın kalanı (API referansı) → madde 7.
+
 ## Ayrıntılar ve kararlar
 
 ### 1. Link güvenliği
