@@ -1,15 +1,18 @@
 {
   "name": "allinone3d",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Scroll-driven 3D animation module and visual editor",
+  "license": "MIT",
+  "repository": "github:f3riend/webanimation_engine",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --mode iife && node tools/size-report.mjs",
+    "release": "node tools/release.mjs",
     "package:php": "npm run build && node tools/package-php.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

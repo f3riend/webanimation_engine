@@ -5,25 +5,22 @@ kullanmayı anlatır. Çalışan örnek: [`examples/cdn/index.html`](../examples
 
 ## 1. Kütüphaneyi CDN'e koymak (GitHub + jsDelivr)
 
-`dist/` klasörü `.gitignore` içinde olduğu için ana dala eklenmez. Bunun yerine derlenmiş dosyaları
-yalnızca bir **sürüm etiketine (tag)** koyun; jsDelivr GitHub'daki her etiketi otomatik olarak sunar.
+`dist/` klasörü `.gitignore` içinde olduğu için dallara eklenmez. Derlenmiş dosyalar yalnızca bir **sürüm
+etiketine (tag)** konur; jsDelivr GitHub'daki her etiketi otomatik olarak sunar. Bunu tek komut yapar:
 
 ```bash
-npm ci
-npm run build                     # dist/allinone3d.js, dist/chunks/*, dist/allinone3d.iife.js
-git switch --detach               # ana dalı kirletmemek için
-git add -f dist
-git commit -m "release v0.1.0"
-git tag v0.1.0
-git push origin v0.1.0
-git switch -                      # geri dön
+# package.json içindeki "version" alanını yükseltin (ör. 0.1.0 → 0.2.0), commit'leyin, sonra:
+npm run release -- --push
 ```
 
-Adres şu biçimdedir (`KULLANICI/REPO` yerine kendi deponuzu yazın):
+Komut derler, `dist/`'i içeren tek bir commit'i (çalışma klasörünüze ve dalınıza dokunmadan) `v<sürüm>`
+etiketine koyar ve etiketi GitHub'a gönderir.
+
+Adresler:
 
 ```
-https://cdn.jsdelivr.net/gh/KULLANICI/REPO@v0.1.0/dist/allinone3d.js        (ES modül: görüntüleyici + editör)
-https://cdn.jsdelivr.net/gh/KULLANICI/REPO@v0.1.0/dist/allinone3d.iife.js   (klasik <script>: sadece görüntüleyici)
+https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.js        (ES modül: görüntüleyici + editör)
+https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.iife.js   (klasik <script>: sadece görüntüleyici)
 ```
 
 Editör ayrı bir parça (`dist/chunks/editor-*.js`) olarak yalnızca `mode: "editor"` istendiğinde indirilir;
@@ -34,7 +31,11 @@ yüzünden güncel olmayabilir.
 
 ```html
 <script type="importmap">
-  { "imports": { "allinone3d": "https://cdn.jsdelivr.net/gh/KULLANICI/REPO@v0.1.0/dist/allinone3d.js" } }
+  {
+    "imports": {
+      "allinone3d": "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.js"
+    }
+  }
 </script>
 <script type="module">
   import { mount } from "allinone3d";
@@ -118,7 +119,7 @@ Tam hali örnek dosyadadır.
 ## 6. Klasik `<script>` (yalnızca görüntüleyici)
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/KULLANICI/REPO@v0.1.0/dist/allinone3d.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.1.0/dist/allinone3d.iife.js"></script>
 <script>
   AllInOne3D.mount({ id: "hero-3d", storage: new AllInOne3D.JsonAdapter("/sahne.json") });
 </script>
