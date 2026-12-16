@@ -628,6 +628,66 @@ test("dropping model files onto the box loads them; the overlay shows while drag
     .toBe(FOX_MESHES);
 });
 
+/** Drops `files` (name → bytes) onto the first box, as a user dragging them from the desktop would. */
+async function dropFiles(page: Page, files: Record<string, Uint8Array>): Promise<void> {
+  const payload = Object.entries(files).map(([name, d]) => ({
+    name,
+    b64: Buffer.from(d).toString("base64"),
+  }));
+  await page.evaluate((list) => {
+    const dt = new DataTransfer();
+    for (const f of list)
+      dt.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name));
+    const box = document.querySelector("[data-s3d-box]")!;
+    box.dispatchEvent(new DragEvent("dragenter", { bubbles: true, composed: true, dataTransfer: dt }));
+    box.dispatchEvent(
+      new DragEvent("drop", { bubbles: true, cancelable: true, composed: true, dataTransfer: dt }),
+    );
+  }, payload);
+}
+
+test("without uploadModel, a storage outside the browser turns uploads off and says why", async ({
+  page,
+}) => {
+  await openViewer(page, "record=box&mode=editor&convert=1");
+  await expect(page.getByTestId("editor")).toBeVisible();
+  const before = await meshNames(page);
+  // no upload buttons: an upload could only end up as a browser-local or huge embedded model
+  await expect(page.getByTestId("model-file")).toHaveCount(0);
+  await expect(page.getByTestId("model-folder")).toHaveCount(0);
+  await dropFiles(page, { "Fox.glb": new Uint8Array(readFileSync(FOX)) });
+  await expect(page.getByText("uploadModel", { exact: false })).toBeVisible();
+  expect(await meshNames(page)).toBe(before);
+  // a model link still works everywhere
+  await expect(page.getByLabel("Model URL")).toBeVisible();
+});
+
+test("uploadModel: fileToModelDataUrl embeds the uploaded model in the JSON on purpose", async ({ page }) => {
+  await openViewer(page, "record=box&mode=editor&convert=1&upload=dataurl");
+  await expect(page.getByTestId("editor")).toBeVisible();
+  await page.getByTestId("model-file").setInputFiles(FOX);
+  await expect
+    .poll(() => page.evaluate(() => window.__s3dNew!.handles[0]!.getRecord().model.slice(0, 26)), {
+      timeout: 15_000,
+    })
+    .toBe("data:model/gltf-binary;bas");
+});
+
+test("a model kept only in this browser is announced once on the console", async ({ page }) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "warning" && /uploadModel/.test(m.text())) warnings.push(m.text());
+  });
+  await openEditor(page);
+  await page.getByTestId("model-file").setInputFiles(FOX);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Devam et", exact: true }).click();
+  await expect.poll(() => meshNames(page), { timeout: 15_000 }).toBe("fox");
+  await page.getByTestId("model-file").setInputFiles(BOX);
+  await expect.poll(() => meshNames(page), { timeout: 15_000 }).toBe("outer_box,inner_box");
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain("only in this browser");
+});
+
 test("pasting a model link loads it; pasting a computer path explains what to do", async ({ page }) => {
   await openEditor(page);
   const paste = (text: string) =>

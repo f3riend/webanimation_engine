@@ -1,4 +1,10 @@
-import { JsonAdapter, LocalStorageAdapter, mount, type AllInOne3D } from "../../../src/index";
+import {
+  JsonAdapter,
+  LocalStorageAdapter,
+  fileToModelDataUrl,
+  mount,
+  type AllInOne3D,
+} from "../../../src/index";
 import { toWire } from "../../../src/storage/wire";
 import type { ElementRecord } from "../../../src/types";
 
@@ -28,7 +34,9 @@ const paths = PATHS[record] ?? PATHS.box!;
 async function start(): Promise<AllInOne3D[]> {
   if (params.get("convert") === "1" || params.get("empty") === "1") {
     const storage = params.get("empty") === "1" ? new LocalStorageAdapter("e2e:") : new JsonAdapter({});
-    return [await mount({ id: `s3d-${record}`, ...paths, storage, mode, debug: true })];
+    // upload=dataurl: the explicit "embed the model in the JSON" choice
+    const uploadModel = params.get("upload") === "dataurl" ? fileToModelDataUrl : undefined;
+    return [await mount({ id: `s3d-${record}`, ...paths, storage, mode, debug: true, uploadModel })];
   }
   const res = await fetch("/fixtures/points.new.json");
   const all = (await res.json()) as Record<string, ElementRecord>;

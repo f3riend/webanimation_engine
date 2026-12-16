@@ -76,14 +76,17 @@ export interface MountOptions {
    */
   onRemoveElement?: (id: string) => void;
   /**
-   * editor: shows "Upload model" (default true). Users may pick a .glb, a .gltf together with its .bin and
-   * textures (several files or a whole folder), an .obj with its .mtl and textures, or a .zip of any of these.
+   * editor: set false to hide model uploads. Users may pick a .glb, a .gltf together with its .bin and
+   * textures (several files or a whole folder), an .obj with its .mtl and textures, an .fbx with its
+   * textures, or a .zip of any of these. Uploads are only offered where they can be stored (see uploadModel).
    */
   allowModelUpload?: boolean;
   /**
-   * editor: stores an uploaded model and resolves with its public URL. The file is always ONE
-   * self-contained `.glb` (buffers and textures embedded), so the server only has to save a single file.
-   * Without it the GLB is embedded in the record as a data URL (fine for demos; localStorage holds ~5 MB).
+   * editor: stores an uploaded model and resolves with the URL to put into the record (your server, S3, …).
+   * The file is always ONE self-contained `.glb`, so a single file has to be saved.
+   * Without it, uploads are kept in this browser's IndexedDB when the records are too (LocalStorageAdapter,
+   * for trying things out) and are turned off for every other storage, so the JSON never holds a
+   * browser-local reference. `fileToModelDataUrl` embeds the model in the JSON instead, on purpose.
    */
   uploadModel?: (file: File) => Promise<string>;
   /** glTF decoder locations (Draco, KTX2/Basis). Fetched only for models that use that compression. */

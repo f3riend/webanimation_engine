@@ -13,6 +13,7 @@ import type { ElementRecord } from "./types";
 
 export { HttpAdapter, type HttpAdapterOptions } from "./storage/httpAdapter";
 export { JsonAdapter } from "./storage/jsonAdapter";
+export { fileToModelDataUrl } from "./modelDataUrl";
 export { LocalStorageAdapter } from "./storage/localStorageAdapter";
 export { StorageError, type StorageAdapter } from "./storage/types";
 export { fromWire, toWire, type WireRow } from "./storage/wire";

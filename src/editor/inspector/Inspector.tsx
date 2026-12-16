@@ -144,7 +144,7 @@ export function Inspector(p: { c: EditorController | null; emptyLabel: string })
           placeholder={inst.record.model.startsWith("data:") ? c.modelLabel : "https://…/model.glb"}
           onCommit={(v) => void c.setModelUrl(v)}
         />
-        {inst.options.allowModelUpload !== false && <ModelUpload c={c} />}
+        {c.canUploadModels && <ModelUpload c={c} />}
       </Section>
 
       <Section title={t("section.material")} disabled={!scene || !mat}>

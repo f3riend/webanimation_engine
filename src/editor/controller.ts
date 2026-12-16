@@ -53,26 +53,10 @@ function folderName(files: File[]): string {
   return (zip ?? files[0])?.name.replace(/\.zip$/i, "") ?? "";
 }
 
-/**
- * Default `uploadModel`: embeds the (packed, self-contained) GLB as a data URL, with the original file
- * name in a `#name=` fragment for the UI.
- */
-export function fileToModelDataUrl(file: File): Promise<string> {
-  const ext = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase();
-  const mime = ext === "obj" ? "model/obj" : ext === "gltf" ? "model/gltf+json" : "model/gltf-binary";
-  if (!ext || !["glb", "gltf", "obj"].includes(ext))
-    return Promise.reject(new Error(`unsupported file: ${file.name}`));
-  const blob = new Blob([file], { type: mime });
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      typeof reader.result === "string"
-        ? resolve(`${reader.result}#name=${encodeURIComponent(file.name)}`)
-        : reject(new Error("read failed"));
-    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
-    reader.readAsDataURL(blob);
-  });
-}
+export { fileToModelDataUrl } from "../modelDataUrl";
+
+/** The "stored only in this browser" warning is shown once per page. */
+let warnedLocalModel = false;
 
 export class EditorController {
   mode: EditorMode = "layout";
@@ -365,9 +349,25 @@ export class EditorController {
    * Loads a model the user picked from disk: one or more files, a folder, or a .zip. They are packed into
    * one self-contained .glb (see modelPackage.ts), stored through `options.uploadModel`, else as a data URL.
    */
+  /**
+   * Whether this page can take model uploads. An upload must end up somewhere visitors can load it: the
+   * site's `uploadModel`, or (for trying things out) this browser's IndexedDB when the records are kept in
+   * this browser too. Anything else would put a browser-local reference or megabytes of data URL into the
+   * JSON the site stores.
+   */
+  get canUploadModels(): boolean {
+    const o = this.instance.options;
+    if (o.allowModelUpload === false) return false;
+    return !!o.uploadModel || this.instance.storage instanceof LocalStorageAdapter;
+  }
+
   async uploadModel(files: File | Iterable<File>, opts: { folder?: boolean } = {}): Promise<void> {
     const inst = this.instance;
     const t = inst.t;
+    if (!this.canUploadModels) {
+      this.store.toast(t("toast.uploadDisabled"), "error");
+      return;
+    }
     const list = files instanceof File ? [files] : [...files];
     const zip = list.some((f) => extOf(f.name) === "zip");
     const models = list.filter((f) => modelFileExtension(f.name) && extOf(f.name) !== "zip").length;
@@ -456,11 +456,20 @@ export class EditorController {
   }
 
   /**
-   * Where an upload goes without `options.uploadModel`: records kept in the browser get the file in
-   * IndexedDB (localStorage holds only ~5 MB); other backends get it embedded as a data URL.
+   * Where an upload goes without `options.uploadModel` (only reachable with LocalStorageAdapter, see
+   * `canUploadModels`): this browser's IndexedDB. The record then references `local-model:…`, which no
+   * other browser can load, so the page is told once.
    */
   private defaultModelStore(): (file: File) => Promise<string> {
-    return this.instance.storage instanceof LocalStorageAdapter ? putLocalModel : fileToModelDataUrl;
+    return async (file) => {
+      if (!warnedLocalModel) {
+        warnedLocalModel = true;
+        this.instance.log.warn(
+          "the uploaded model is stored only in this browser (IndexedDB); visitors cannot load it. Pass `uploadModel` to store models on your server, or `uploadModel: fileToModelDataUrl` to embed them in the JSON.",
+        );
+      }
+      return putLocalModel(file);
+    };
   }
 
   /** Heavy models make scrolling stutter: offers to simplify them before they are stored. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fileToModelDataUrl, modelFileExtension } from "../../src/editor/controller";
+import { modelFileExtension } from "../../src/editor/controller";
+import { fileToModelDataUrl } from "../../src/modelDataUrl";
 import { dragBox, MIN_BOX_SIZE } from "../../src/editor/dragResize";
 import { transition } from "../../src/editor/modes";
 import { splitPropertyRules } from "../../src/ui/styles";

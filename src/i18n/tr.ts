@@ -125,6 +125,8 @@ export const tr = {
   "scan.skippedDeep": "4 seviyeden derindeki %{n} dosya listelenmedi.",
   "toast.unsafeLink":
     "Bu bağlantı kullanılamaz. Sadece http(s), mailto: ve tel: bağlantılarına ya da sayfa içi bağlantılara izin verilir.",
+  "toast.uploadDisabled":
+    "Bu sayfada model yükleme kapalı: sitenin uploadModel ayarı yok. Bunun yerine Model URL alanına bir model linki girin.",
   "toast.uploadError": "Model yüklenemedi: %{msg}",
   "a11y.editor": "3D animasyon editörü",
   "a11y.resize": "Boyutlandır (%{dir})",

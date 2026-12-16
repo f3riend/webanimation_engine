@@ -20,7 +20,7 @@ Değerlendirme: 7/10 — aşağıdaki maddeler production için.
 | #   | İş                                                                                          | Durum    |
 | --- | ------------------------------------------------------------------------------------------- | -------- |
 | 1   | Link güvenliği: mesh linklerinde sadece güvenli protokoller (`javascript:` vb. engellenir)  | ✅ bitti |
-| 2   | Yüklenen modeller JSON'da taşınabilir olsun (`local-model:` / dev data URL dışarı sızmasın) | ⬜       |
+| 2   | Yüklenen modeller JSON'da taşınabilir olsun (`local-model:` / dev data URL dışarı sızmasın) | ✅ bitti |
 | 3   | JSON sözleşmesi: belgelenmiş şema (JSON Schema + örnek), sürüm geçişi (migration)           | ⬜       |
 | 4   | PHP kalıntıları: `getRow()` / `HttpAdapter` PHP sütunları geri plana                        | ⬜       |
 | 5   | TypeScript tipleri (`.d.ts`) dağıtımda + npm yayını hazırlığı                               | ⬜       |
@@ -41,7 +41,25 @@ Durum işaretleri: ⬜ başlanmadı · ⏳ devam ediyor · ✅ bitti (commit ad�
   silinir), editörde güvensiz link reddedilir ve uyarı gösterilir (`toast.unsafeLink`). Testler:
   `tests/unit/safeLink.test.ts`, e2e "a mesh link must be a web, mail or phone link".
 
-### 2–7
+### 2. Yüklenen modeller JSON'da taşınabilir
+
+- Sorun: `uploadModel` verilmezse yüklenen model ya `local-model:…` (sadece o tarayıcıda geçerli) ya da megabaytlarca
+  data URL olarak JSON'a giriyordu; müşteri JSON'u saklayınca ziyaretçide açılmıyordu / JSON şişiyordu.
+- Karar ve yapılan:
+  - `uploadModel` varsa → o kullanılır (müşterinin sunucusu, JSON'a sadece URL yazılır).
+  - Yoksa ve depolama `LocalStorageAdapter` ise (deneme/demo) → IndexedDB, konsola bir kez "sadece bu tarayıcıda" uyarısı.
+  - Yoksa ve başka depolama → yükleme kapalı (düğmeler gizli, bırakılan dosyada açıklayıcı uyarı). Model linki her zaman çalışır.
+  - Data URL artık varsayılan değil; bilerek seçilir: `uploadModel: fileToModelDataUrl` (`src/modelDataUrl.ts`, public export).
+  - `controller.canUploadModels`, `toast.uploadDisabled`. Testler: e2e "without uploadModel…", "fileToModelDataUrl…",
+    "announced once on the console".
+
+### Bilinen kararsız test (madde 2 sırasında bulundu)
+
+- `viewer.spec.ts` "a restored scroll position is applied immediately": değişikliklerden bağımsız olarak ~%30–50 kırılıyor.
+  Sayfa yenilenince scrollY 2500 iken ilerleme 0 okunuyor → ziyaretçi bazen modelin baştan "süpürerek" gelmesini görebilir.
+  Gerçek bir hata olabilir; madde 3'ten önce incelenecek.
+
+### 3–7
 
 Her madde başlandığında kararları buraya yazılır.
 

@@ -127,6 +127,8 @@ export const en: Record<MessageKey, string> = {
   "scan.skippedDeep": "%{n} file(s) deeper than 4 levels are not listed.",
   "toast.unsafeLink":
     "This link cannot be used. Only http(s), mailto: and tel: links or links within the site are allowed.",
+  "toast.uploadDisabled":
+    "Model uploads are off on this page: the site has no uploadModel setting. Enter a model link in the Model URL field instead.",
   "toast.uploadError": "Could not load the model: %{msg}",
   "a11y.editor": "3D animation editor",
   "a11y.resize": "Resize (%{dir})",
