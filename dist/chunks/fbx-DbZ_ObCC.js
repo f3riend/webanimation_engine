@@ -1,0 +1,1 @@
+export{n as parseFbx,r as toStandardMaterials}from"./editor-TIjd7LI9.js";
