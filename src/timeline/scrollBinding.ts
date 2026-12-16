@@ -46,9 +46,11 @@ export function createScrollBinding({ scrub, onUpdate }: ScrollBindingOptions): 
   const snap = (): void => {
     // getTween() is undefined when no scrub tween exists (the typings say otherwise)
     (st.getTween() as gsap.core.Tween | undefined)?.progress(1);
-    // st.progress can be stale right after a refresh: derive it from the live scroll position
-    const span = st.end - st.start;
-    const p = span > 0 ? Math.min(1, Math.max(0, (st.scroll() - st.start) / span)) : 0;
+    // From the live page, not from st.start / st.end: ScrollTrigger may measure a new trigger only on a
+    // later frame, and until then the span reads 0, which showed the scene at the top for a moment after
+    // a reload. The trigger is fixed to "0 → bottom of the page", so this is the same value.
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
     tl.progress(p);
     onUpdate(proxy.progress);
   };
