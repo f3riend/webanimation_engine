@@ -125,6 +125,8 @@ export const en: Record<MessageKey, string> = {
   "scan.unusedImages":
     "%{n} image(s) are not used by any model (the textures are probably inside the model).",
   "scan.skippedDeep": "%{n} file(s) deeper than 4 levels are not listed.",
+  "toast.unsafeLink":
+    "This link cannot be used. Only http(s), mailto: and tel: links or links within the site are allowed.",
   "toast.uploadError": "Could not load the model: %{msg}",
   "a11y.editor": "3D animation editor",
   "a11y.resize": "Resize (%{dir})",

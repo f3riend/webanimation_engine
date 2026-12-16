@@ -4,6 +4,7 @@
  *   original angle in 500 ms (power2.out). Viewer: left button / one finger. Editor layout mode: right button.
  * - click: viewer → open the mesh link; editor scene mode → select the mesh.
  */
+import { safeLink } from "./safeLink";
 import { Raycaster, Vector2, type Object3D } from "three";
 import type { MeshEntry, MeshRegistry } from "./meshRegistry";
 import type { Scene3D } from "./scene3d";
@@ -125,8 +126,9 @@ export class Interaction {
       this.host.onMeshPick?.(entry);
       return;
     }
-    const link = entry?.mesh.userData.link as unknown;
-    if (typeof link !== "string" || !link) return;
+    // checked again at the moment of opening: userData may have been set by code other than parseScene
+    const link = safeLink(entry?.mesh.userData.link);
+    if (!link) return;
     if (entry?.mesh.userData.newTab === true) window.open(link, "_blank", "noopener");
     else window.location.assign(link);
   };

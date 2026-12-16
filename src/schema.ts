@@ -1,4 +1,5 @@
 /** Validation of untrusted scene JSON (backend, localStorage, files). Never throws: bad input → null. */
+import { safeLink } from "./runtime/safeLink";
 import {
   LIGHTING_PRESETS,
   SCHEMA_VERSION,
@@ -17,7 +18,6 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 const num = (v: unknown, fallback: number): number =>
   typeof v === "number" && Number.isFinite(v) ? v : fallback;
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
-const str = (v: unknown, fallback: string): string => (typeof v === "string" ? v : fallback);
 
 export const HEX_COLOR = /^#[0-9a-f]{6}$/;
 
@@ -61,7 +61,8 @@ function mesh(v: unknown): MeshState | null {
     metalness: Math.min(1, Math.max(0, num(v.metalness, 0))),
     roughness: Math.min(1, Math.max(0, num(v.roughness, 1))),
     color: normalizeHex(v.color),
-    link: str(v.link, ""),
+    // stored data reaches every visitor: an unsafe link (javascript:, data:, …) is dropped here already
+    link: safeLink(v.link) ?? "",
     newTab: bool(v.newTab, false),
   };
 }

@@ -147,7 +147,8 @@ export function TextField(p: {
   value: string;
   placeholder?: string;
   disabled?: boolean;
-  onCommit: (v: string) => void;
+  /** return false to refuse the value: the field then shows the current value again */
+  onCommit: (v: string) => unknown;
 }) {
   const id = useId();
   const [text, setText] = useState(p.value);
@@ -157,7 +158,7 @@ export function TextField(p: {
   }, [p.value]);
   const commit = () => {
     editing.current = false;
-    if (text !== p.value) p.onCommit(text);
+    if (text !== p.value && p.onCommit(text) === false) setText(p.value);
   };
   return (
     <FieldRow label={p.label} htmlFor={id}>

@@ -123,6 +123,8 @@ export const tr = {
   "scan.unusedImages":
     "%{n} görsel hiçbir model tarafından kullanılmıyor (dokular büyük ihtimalle modelin içinde).",
   "scan.skippedDeep": "4 seviyeden derindeki %{n} dosya listelenmedi.",
+  "toast.unsafeLink":
+    "Bu bağlantı kullanılamaz. Sadece http(s), mailto: ve tel: bağlantılarına ya da sayfa içi bağlantılara izin verilir.",
   "toast.uploadError": "Model yüklenemedi: %{msg}",
   "a11y.editor": "3D animasyon editörü",
   "a11y.resize": "Boyutlandır (%{dir})",

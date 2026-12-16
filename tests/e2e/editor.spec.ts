@@ -127,6 +127,27 @@ test("double-click toggles scene mode; leaving it saves a keyframe", async ({ pa
     .toBe(true);
 });
 
+test("a mesh link must be a web, mail or phone link; unsafe links are refused", async ({ page }) => {
+  await openEditor(page);
+  const c = await canvasCenter(page);
+  await page.mouse.dblclick(c.x, c.y);
+  await expect(page.getByTestId("mode")).toHaveText("Sahne");
+  await page.getByRole("option", { name: "outer_box" }).click();
+  const field = page.getByLabel("Bağlantı URL");
+  const linkOf = async () => (await inspect(page)).meshes.find((m) => m.name === "outer_box")!.link;
+
+  await field.fill("javascript:alert(document.cookie)");
+  await field.press("Enter");
+  await expect(page.getByText("Bu bağlantı kullanılamaz", { exact: false })).toBeVisible();
+  await expect(field).toHaveValue("");
+  expect(await linkOf()).toBe("");
+
+  await field.fill("https://example.com/shop");
+  await field.press("Enter");
+  await expect.poll(linkOf).toBe("https://example.com/shop");
+  await expect(field).toHaveValue("https://example.com/shop");
+});
+
 test("toolbar: add, remove, clear with the custom confirm dialog", async ({ page }) => {
   await openEditor(page);
   const n0 = (await inspect(page)).keyframes.length;

@@ -6,6 +6,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import type { Instance } from "../instance";
 import { isLocalFilePath, modelDisplayName, normalizeModelUrl } from "../runtime/loaders";
+import { safeLink } from "../runtime/safeLink";
 import { deleteLocalModel, isLocalModel, putLocalModel } from "../runtime/modelStore";
 import { LocalStorageAdapter } from "../storage/localStorageAdapter";
 import {
@@ -301,13 +302,20 @@ export class EditorController {
     else this.store.notify();
   }
 
-  setLink(link: string, newTab: boolean): void {
+  /** Sets the selected mesh's link. Returns false (and tells the user) when the link is not safe to open. */
+  setLink(link: string, newTab: boolean): boolean {
     const e = this.selectedMesh;
-    if (!e) return;
+    if (!e) return false;
+    const clean = link.trim() ? safeLink(link) : "";
+    if (clean === null) {
+      this.store.toast(this.instance.t("toast.unsafeLink"), "error");
+      return false;
+    }
     const ud = e.mesh.userData as { link?: string; newTab?: boolean };
-    ud.link = link;
+    ud.link = clean;
     ud.newTab = newTab;
     this.savePoint();
+    return true;
   }
 
   setPreset(name: LightingPresetName): void {
