@@ -1,0 +1,1 @@
+export{n as parseFbx,r as toStandardMaterials}from"./editor-Cc3PAHra.js";
