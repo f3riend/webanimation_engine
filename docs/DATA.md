@@ -5,7 +5,7 @@ yerde saklarsınız (veritabanı, dosya, CMS alanı…) ve ziyaretçi sayfasınd
 Kütüphanenin bir sunucusu yoktur; veri tamamen sizdedir.
 
 JSON Schema: [`schema/scene-data.v2.json`](../schema/scene-data.v2.json) (CDN'de de:
-`https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/schema/scene-data.v2.json`).
+`https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.1/schema/scene-data.v2.json`).
 
 ## Akış
 

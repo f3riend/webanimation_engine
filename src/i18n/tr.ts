@@ -33,7 +33,7 @@ export const tr = {
   "field.model": "Model",
   "field.modelUrl": "Model URL",
   "field.modelUpload": "Kendi modelin",
-  "model.upload": "Dosya seç (.glb, .gltf, .obj, .zip)",
+  "model.upload": "Dosya seç (.glb, .gltf, .obj, .fbx, .zip)",
   "model.uploadFolder": "Klasör seç",
   "field.metalness": "Metalik",
   "field.roughness": "Pürüzlülük",

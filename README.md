@@ -20,7 +20,7 @@ roadmap: [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ```html
 <script type="module">
-  import { mount } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.js";
+  import { mount } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.1/dist/allinone3d.js";
 
   // Visitors: give back the JSON you stored
   const json = await fetch("/api/scenes/hero-3d").then((r) => (r.ok ? r.json() : null));
@@ -51,12 +51,12 @@ await mount({
 ```
 
 Serve the page over HTTP (`npx serve .`); ES modules do not run from `file://`. Always pin a version tag
-(`@v0.2.0`); `@main` may be served stale from the CDN cache.
+(`@v0.2.1`); `@main` may be served stale from the CDN cache.
 
 ### Classic `<script>` (viewer only)
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.1/dist/allinone3d.iife.js"></script>
 <script>
   fetch("/api/scenes/hero-3d")
     .then((r) => r.json())

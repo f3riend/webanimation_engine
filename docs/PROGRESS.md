@@ -14,7 +14,7 @@ Yeni bir oturumda **önce bu dosyayı okuyun**.
 
 ## Durum
 
-Son yayınlanan sürüm: **v0.2.0** (2026-12-16): JSON sözleşmesi (`data` + `onSave`). Önceki: v0.1.1 (madde 1–2), v0.1.0.
+Son yayınlanan sürüm: **v0.2.1** (2026-12-16): JSON sözleşmesi (`data` + `onSave`); 0.2.1 = yükleme düğmesi `.fbx`'i de anar, release script'i takılmaz. Önceki: v0.2.0, v0.1.1 (madde 1–2), v0.1.0. `examples/cdn/index.html` v0.2.0 ile gerçek tarayıcıda uçtan uca doğrulandı (kayıt, model yükleme, ziyaretçi görünümü).
 Değerlendirme: 7/10 — aşağıdaki maddeler production için.
 
 | #   | İş                                                                                          | Durum     |

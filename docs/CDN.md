@@ -6,13 +6,13 @@ Bu rehber, editörü ve görüntüleyiciyi herhangi bir HTML sayfasından, hiçb
 ## 1. Adresler
 
 ```
-https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.js        (ES modül: görüntüleyici + editör)
-https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.iife.js   (klasik <script>: sadece görüntüleyici)
+https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.1/dist/allinone3d.js        (ES modül: görüntüleyici + editör)
+https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.1/dist/allinone3d.iife.js   (klasik <script>: sadece görüntüleyici)
 ```
 
 - three.js, GSAP ve editör arayüzü paketin içindedir; ayrıca bir şey yüklemeniz gerekmez.
 - Editör ayrı bir parça olarak sadece `mode: "editor"` istendiğinde iner; ziyaretçiler onu hiç indirmez.
-- Her zaman sabit bir sürüm (`@v0.2.0`) kullanın. `@main` önbellek yüzünden eski kalabilir.
+- Her zaman sabit bir sürüm (`@v0.2.1`) kullanın. `@main` önbellek yüzünden eski kalabilir.
 - Sayfayı bir sunucudan açın (`npx serve .` gibi). `file://` ile açılan sayfada ES modüller çalışmaz.
 
 ## 2. En basit sayfa
@@ -22,7 +22,7 @@ https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.i
   <h1>Aşağı kaydırın</h1>
 </div>
 <script type="module">
-  import { mount } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.js";
+  import { mount } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.1/dist/allinone3d.js";
 
   await mount({
     id: "hero-3d",
@@ -40,7 +40,7 @@ için değil: ziyaretçiler sizin tarayıcınızdaki veriyi göremez.
 Editör sahneyi JSON olarak verir; siz istediğiniz yere kaydedersiniz.
 
 ```js
-import { mount } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.js";
+import { mount } from "https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.1/dist/allinone3d.js";
 
 // Kendi sunucunuzdan okuyun (yoksa null)
 const json = await fetch("/api/sahne/hero-3d").then((r) => (r.ok ? r.json() : null));
@@ -131,7 +131,7 @@ Tam hali örnek dosyadadır.
 ## 6. Klasik `<script>` (yalnızca görüntüleyici)
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.0/dist/allinone3d.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/f3riend/webanimation_engine@v0.2.1/dist/allinone3d.iife.js"></script>
 <script>
   fetch("/api/sahne/hero-3d")
     .then((r) => r.json())

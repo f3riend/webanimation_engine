@@ -35,7 +35,7 @@ export const en: Record<MessageKey, string> = {
   "field.model": "Model",
   "field.modelUrl": "Model URL",
   "field.modelUpload": "Your model",
-  "model.upload": "Choose files (.glb, .gltf, .obj, .zip)",
+  "model.upload": "Choose files (.glb, .gltf, .obj, .fbx, .zip)",
   "model.uploadFolder": "Choose folder",
   "field.metalness": "Metalness",
   "field.roughness": "Roughness",
