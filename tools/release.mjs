@@ -48,12 +48,15 @@ if (push) {
   execFileSync("git", ["push", "origin", tag], { stdio: "inherit" });
   const remote = git(["remote", "get-url", "origin"]);
   const repo = /github\.com[:/](.+?)(\.git)?$/.exec(remote)?.[1] ?? "<owner>/<repo>";
-  console.log(
-    `\nES module (viewer + editor):\n  https://cdn.jsdelivr.net/gh/${repo}@${tag}/dist/allinone3d.js`,
-  );
-  console.log(
-    `Classic <script> (viewer only):\n  https://cdn.jsdelivr.net/gh/${repo}@${tag}/dist/allinone3d.iife.js`,
-  );
+  const base = `https://cdn.jsdelivr.net/gh/${repo}@${tag}/dist`;
+  // jsDelivr can cache a 404 for a file requested while the tag was still arriving: purge, then check
+  for (const file of ["allinone3d.js", "allinone3d.iife.js"]) {
+    await fetch(`https://purge.jsdelivr.net/gh/${repo}@${tag}/dist/${file}`).catch(() => undefined);
+    const res = await fetch(`${base}/${file}`).catch(() => null);
+    console.log(`release: ${res?.ok ? "ok " : "NOT YET AVAILABLE "} ${base}/${file}`);
+  }
+  console.log(`\nES module (viewer + editor):\n  ${base}/allinone3d.js`);
+  console.log(`Classic <script> (viewer only):\n  ${base}/allinone3d.iife.js`);
 } else {
   console.log(`release: push it with  git push origin ${tag}`);
 }
